@@ -22,6 +22,7 @@ model Workload {
   report                 Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
   provider               String
   model                  String
+  modelInfo              Model    @relation(fields: [provider, model], references: [provider, modelId])
   monthlyRequests        Int
   inputTokensPerRequest  Int
   outputTokensPerRequest Int
@@ -30,6 +31,31 @@ model Workload {
   repeatedPrefixPercent  Int
   batchEligiblePercent   Int
   createdAt              DateTime @default(now())
+
+  @@index([reportId])
+  @@index([provider, model])
+}
+
+model Model {
+  id                         String     @id @default(cuid())
+  modelId                    String
+  displayName                String
+  provider                   String
+  modelTier                  String
+  inputPricePerMillion       Decimal?
+  outputPricePerMillion      Decimal?
+  cachedInputPricePerMillion Decimal?
+  contextWindow              Int?
+  qualityTier                String
+  sourceUrl                  String
+  lastVerified               DateTime   @db.Date
+  pricingBasis               String
+  workloads                  Workload[]
+  createdAt                  DateTime   @default(now())
+  updatedAt                  DateTime   @updatedAt
+
+  @@unique([provider, modelId])
+  @@index([provider, modelTier])
 }
 
 model ModelPricing {
@@ -52,4 +78,6 @@ model Lead {
   email     String
   company   String?
   createdAt DateTime @default(now())
+
+  @@index([email])
 }

@@ -12,17 +12,17 @@
 
 **Tomorrow:** Review workload input, verify model catalogue and official model pricing sources, and create backend workload validation.
 
-## Day 2 — YYYY-MM-DD
+## Day 2 — 2026-12-15
 
 **Hours worked:** Not recorded.
 
-**Shipped today:** 
+**Shipped today:** Added an official-source model catalogue for OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq, and Together; model and provider API routes; Zod workload validation; Axios catalogue loading and validation submission in the calculator; Prisma Model schema and environment template; API and UI tests; pricing, model-tier, and setup documentation.
 
-**Learned:** 
+**Learned:** How to keep provider pricing metadata separate from API validation, use Zod to validate request bodies, and report provider pricing limitations without inventing rates.
 
-**Stuck on:** 
+**Stuck on:** No usable PostgreSQL URL was available, so the schema was validated and the Prisma client generated, but no database connection or migration was run.
 
-**Tomorrow:** 
+**Tomorrow:** Define the deterministic cost-engine inputs, pricing assumptions, and focused unit tests before implementing estimates.
 
 ## Day 3 — YYYY-MM-DD
 

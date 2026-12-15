@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { Plus, Trash2, RotateCcw, CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Trash2, RotateCcw, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
 import Navbar from "../components/Navbar";
-import { PROVIDERS, MODELS_BY_PROVIDER } from "../config/models";
 import { clearWorkloads, loadWorkloads, saveWorkloads } from "../utils/workloadStorage";
+import { fetchModelCatalogue, validateWorkloads } from "../services/api";
 
 const TASK_TYPES = ["Chat", "Classification / Extraction", "Summarization", "Code Generation", "RAG / Q&A", "Agentic / Multi-step"];
 const QUALITY_OPTIONS = ["Must stay frontier", "Good enough is fine", "Cheapest that works"];
@@ -26,19 +26,66 @@ export default function CalculatorPage() {
   const [workloads, setWorkloads] = useState(() => loadWorkloads([createWorkload()]));
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [providers, setProviders] = useState([]);
+  const [models, setModels] = useState([]);
+  const [isLoadingModels, setIsLoadingModels] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [catalogueError, setCatalogueError] = useState("");
 
   useEffect(() => saveWorkloads(workloads), [workloads]);
 
+  const loadCatalogue = useCallback(() => fetchModelCatalogue()
+    .then((catalogue) => {
+      setProviders(catalogue.providers);
+      setModels(catalogue.models);
+      setWorkloads((current) => current.map((item) => {
+        const matchingModel = catalogue.models.find((model) =>
+          model.provider === item.provider
+          && (model.modelId === item.model || model.displayName === item.model),
+        );
+        return matchingModel ? { ...item, model: matchingModel.modelId } : item;
+      }));
+    })
+    .catch(() => {
+      setCatalogueError("The model catalogue could not be loaded. Check that the API is running, then retry.");
+    })
+    .finally(() => {
+      setIsLoadingModels(false);
+    }), []);
+
+  useEffect(() => {
+    loadCatalogue();
+  }, [loadCatalogue]);
+
+  function retryCatalogue() {
+    setCatalogueError("");
+    setIsLoadingModels(true);
+    loadCatalogue();
+  }
+
   function updateWorkload(id, field, value) {
     setWorkloads((current) => current.map((item) => item.id === id ? { ...item, [field]: value, ...(field === "provider" ? { model: "" } : {}) } : item));
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      delete nextErrors[`${id}-${field}`];
+      if (field === "provider") delete nextErrors[`${id}-model`];
+      return nextErrors;
+    });
+    setSubmitted(false);
+    setApiError("");
   }
 
   function addWorkload() {
     setWorkloads((current) => [...current, createWorkload()]);
+    setErrors({});
+    setSubmitted(false);
   }
 
   function removeWorkload(id) {
     setWorkloads((current) => current.length === 1 ? [createWorkload()] : current.filter((item) => item.id !== id));
+    setErrors({});
+    setSubmitted(false);
   }
 
   function resetForm() {
@@ -46,6 +93,7 @@ export default function CalculatorPage() {
     setWorkloads([createWorkload()]);
     setErrors({});
     setSubmitted(false);
+    setApiError("");
   }
 
   function validate() {
@@ -72,16 +120,56 @@ export default function CalculatorPage() {
       });
     });
     setErrors(nextErrors);
-    setSubmitted(Object.keys(nextErrors).length === 0);
+    setSubmitted(false);
     return Object.keys(nextErrors).length === 0;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (validate()) {
-      document.querySelector(".success-banner")?.scrollIntoView({ behavior: "smooth" });
+    setApiError("");
+    if (!validate()) return;
+
+    const payload = workloads.map((item) => ({
+      provider: item.provider,
+      model: item.model,
+      monthlyRequests: Number(item.monthlyRequests),
+      inputTokens: Number(item.inputTokens),
+      outputTokens: Number(item.outputTokens),
+      taskType: item.taskType,
+      quality: item.quality,
+      repeatedPrefixPercentage: Number(item.repeatedPrefixPercentage),
+      batchPercentage: Number(item.batchPercentage),
+    }));
+
+    setIsSubmitting(true);
+    try {
+      await validateWorkloads(payload);
+      setSubmitted(true);
+      requestAnimationFrame(() => {
+        document.querySelector(".success-banner")?.scrollIntoView({ behavior: "smooth" });
+      });
+    } catch (error) {
+      const response = error.response?.data;
+      if (response?.errors) {
+        const serverErrors = {};
+        response.errors.forEach((itemError) => {
+          const match = itemError.field.match(/^workloads\.(\d+)\.(.+)$/);
+          if (match && workloads[Number(match[1])]) {
+            serverErrors[`${workloads[Number(match[1])].id}-${match[2]}`] = itemError.message;
+          } else {
+            setApiError(itemError.message);
+          }
+        });
+        setErrors(serverErrors);
+      } else {
+        setApiError(response?.message || "Could not reach the API. Your workloads remain saved in this browser.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   }
+
+  const modelsForProvider = (provider) => models.filter((model) => model.provider === provider);
 
   return (
     <>
@@ -91,7 +179,9 @@ export default function CalculatorPage() {
           <div><div className="eyebrow">WORKLOAD ANALYSIS</div><h1>Enter your LLM workloads</h1><p>Add one line for each distinct model and usage pattern.</p></div>
           <button className="text-button" type="button" onClick={resetForm}><RotateCcw size={16} /> Reset form</button>
         </header>
-        {submitted && <div className="success-banner"><CheckCircle2 size={18} /> All workload lines are valid and saved locally.</div>}
+        {catalogueError && <div className="api-error" role="alert"><AlertCircle size={18} /><span>{catalogueError}</span><button type="button" onClick={retryCatalogue}>Retry</button></div>}
+        {apiError && <div className="api-error" role="alert"><AlertCircle size={18} /><span>{apiError}</span></div>}
+        {submitted && <div className="success-banner"><CheckCircle2 size={18} /> Workloads passed backend validation and remain saved locally.</div>}
         <form onSubmit={handleSubmit} noValidate>
           {workloads.map((item, index) => (
             <section className="workload-card" key={item.id}>
@@ -103,13 +193,13 @@ export default function CalculatorPage() {
                 <Field label="Current provider" error={errors[`${item.id}-provider`]}>
                   <select value={item.provider} onChange={(event) => updateWorkload(item.id, "provider", event.target.value)}>
                     <option value="">Select provider</option>
-                    {PROVIDERS.map((provider) => <option key={provider}>{provider}</option>)}
+                    {providers.map((provider) => <option key={provider}>{provider}</option>)}
                   </select>
                 </Field>
                 <Field label="Current model" error={errors[`${item.id}-model`]}>
                   <select value={item.model} onChange={(event) => updateWorkload(item.id, "model", event.target.value)}>
                     <option value="">Select model</option>
-                    {(MODELS_BY_PROVIDER[item.provider] || []).map((model) => <option key={model}>{model}</option>)}
+                    {modelsForProvider(item.provider).map((model) => <option key={model.modelId} value={model.modelId}>{model.displayName}{model.inputPricePerMillion === null ? " (pricing unavailable)" : ""}</option>)}
                   </select>
                 </Field>
                 <Field label="Monthly requests" error={errors[`${item.id}-monthlyRequests`]}>
@@ -144,7 +234,9 @@ export default function CalculatorPage() {
           ))}
           <div className="form-actions">
             <button className="button secondary" type="button" onClick={addWorkload}><Plus size={18} /> Add workload</button>
-            <button className="button primary" type="submit">Validate workloads</button>
+            <button className="button primary" type="submit" disabled={isSubmitting || isLoadingModels || Boolean(catalogueError)}>
+              {isSubmitting ? <><LoaderCircle className="spinner" size={18} /> Validating...</> : "Validate workloads"}
+            </button>
           </div>
         </form>
       </main>
@@ -158,7 +250,7 @@ function Field({ label, error, suffix, children }) {
       <span>{label}</span>
       <div className={suffix ? "input-with-suffix" : ""}>
         {children}
-        {suffix && <span className="suffix">{suffix}</span>}
+        {suffix && <span className="suffix" aria-hidden="true">{suffix}</span>}
       </div>
       {error && <small className="field-error">{error}</small>}
     </label>

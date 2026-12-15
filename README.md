@@ -1,70 +1,54 @@
-# Meterline – LLM Cost Optimizer
+# Meterline — LLM Cost Optimizer
 
-LLM Cost Optimizer helps developers and engineering teams understand LLM API spending and identify lower-cost alternatives. The planned application converts workload information into explainable cost and savings estimates.
+Meterline helps engineering teams understand their LLM workloads and find models that may fit their cost and quality requirements. The Day 2 application provides a sourced model catalogue and validates workload inputs on the backend; cost calculations and recommendations are future work.
 
-## Day 1 status
+## Current features
 
-Day 1 includes the React landing page, workload calculator, localStorage persistence, React Router routes, the Express health endpoint, and initial Prisma database preparation.
+- Responsive landing page and workload calculator.
+- Add, remove, reset, and locally persist multiple workload lines.
+- Provider and model choices loaded from the backend catalogue.
+- Server-side workload validation with field-level error messages.
+- API health check and provider-specific model lookup.
+- Initial PostgreSQL/Prisma schema for reports, workloads, models, model pricing history, and leads.
+- Official-source pricing notes in [PRICING_SOURCES.md](./PRICING_SOURCES.md).
 
-## Target audience
+The calculator does not yet calculate costs, save workloads to the database, or generate reports. Local browser storage is used only for workload inputs; do not enter sensitive information.
 
-- Startup founders
-- Software developers
-- Engineering teams
-- Technical operations teams
+## Technology
 
-## Technology stack
-
-- React, Vite, JavaScript, JSX
-- React Router
-- Axios
-- Recharts
-- Lucide React
-- Normal CSS
-- Node.js 22
-- Express.js ES modules
-- PostgreSQL
-- Prisma ORM
-- Zod
-- Vitest
-- React Testing Library
-- Supertest
+- React, Vite, JavaScript (ES modules), JSX, React Router
+- Axios, Recharts, Lucide React, normal CSS
+- Node.js 22, Express, Zod
+- PostgreSQL, Prisma ORM
+- Vitest, React Testing Library, Supertest
 
 ## Project structure
 
 ```text
 LLM_Cost_optimizer/
 ├── client/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── config/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── hooks/
-│   │   ├── utils/
-│   │   ├── styles/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   └── package.json
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── services/
+│       ├── styles/
+│       ├── utils/
+│       └── App.jsx
 ├── server/
-│   ├── config/
-│   ├── controllers/
-│   ├── routes/
-│   ├── services/
-│   ├── middleware/
-│   ├── validators/
-│   ├── utils/
-│   ├── tests/
 │   ├── prisma/
+│   ├── routes/
+│   ├── src/data/modelCatalogue.js
+│   ├── tests/
+│   ├── validators/
 │   ├── app.js
 │   └── server.js
-└── README.md
+├── MODEL_TIERS.md
+└── PRICING_SOURCES.md
 ```
 
-## Installation
+## Install
 
-Use Node.js 22 and npm.
+Use Node.js 22 and npm. In PowerShell, from the repository root:
 
 ```powershell
 cd client
@@ -74,71 +58,124 @@ cd ..\server
 npm install
 ```
 
-## Run the frontend
+## Environment setup
+
+Copy the server template and add a PostgreSQL connection string only if you have one:
+
+```powershell
+Copy-Item server\.env.example server\.env
+```
+
+`DATABASE_URL` is server-only and must never be added to client variables or committed. `.env` is ignored by Git. The checked-in `.env.example` contains placeholders.
+
+For a deployed frontend that does not share the API origin, optionally create `client\.env.local`:
+
+```dotenv
+VITE_API_BASE_URL=https://your-api-host.example/api
+```
+
+Do not put database credentials or private API keys in `VITE_` variables; Vite exposes those values to browsers. In local development, Vite proxies `/api` to `http://127.0.0.1:4000`.
+
+## Start the applications
+
+Start the backend in one terminal:
+
+```powershell
+cd server
+npm run dev
+```
+
+Start the frontend in another terminal:
 
 ```powershell
 cd client
 npm run dev
 ```
 
-Open the URL printed by Vite, normally `http://localhost:5173`.
+Vite prints its URL (normally `http://localhost:5173`). The backend listens on `http://localhost:4000` unless `PORT` is set.
 
-## Run the backend
+## API
 
-```powershell
-cd server
-Copy-Item .env.example .env
-npm run dev
-```
+All API responses are JSON.
 
-The API is available at `http://localhost:4000`.
+### `GET /api/health`
 
-## Test the API
+Returns `{ "success": true, "message": "LLM Cost Optimizer API is running" }`.
 
-```powershell
-curl http://localhost:4000/api/health
-```
+### `GET /api/models`
 
-Expected response:
+Returns `{ success, providers, models }`. Each model includes its API model ID, display name, provider, tier, input/output prices per million tokens, optional cached-input price and context window, quality tier, source URL, last-verification date, and pricing notes. A `null` price means that no public per-token price was available from the referenced official source.
+
+### `GET /api/models/:provider`
+
+Returns one provider's catalogue records. Provider names are case-insensitive; spaces can be represented as hyphens, for example `/api/models/google-gemini`.
+
+### `POST /api/workloads/validate`
+
+Accepts between 1 and 25 workloads. Requests and token counts must be positive whole numbers; each token count is capped at one million, and monthly requests are capped at 100 million.
 
 ```json
 {
-  "success": true,
-  "message": "LLM Cost Optimizer API is running"
+  "workloads": [
+    {
+      "provider": "OpenAI",
+      "model": "gpt-5.4",
+      "monthlyRequests": 100000,
+      "inputTokens": 800,
+      "outputTokens": 300,
+      "taskType": "Chat",
+      "quality": "Must stay frontier",
+      "repeatedPrefixPercentage": 25,
+      "batchPercentage": 10
+    }
+  ]
 }
 ```
 
-## Frontend tests
+Accepted task types: `Chat`, `Classification / Extraction`, `Summarization`, `Code Generation`, `RAG / Q&A`, `Agentic / Multi-step`.
+
+Accepted quality requirements: `Must stay frontier`, `Good enough is fine`, `Cheapest that works`.
+
+Invalid input returns HTTP 400 with a readable `message` and an `errors` array containing field paths and explanations. The endpoint validates only; it does not persist or calculate costs.
+
+## Tests and build
 
 ```powershell
 cd client
+$env:NODE_OPTIONS="--max-old-space-size=4096"
 npm test
 npm run build
-```
 
-## Backend tests
-
-```powershell
-cd server
+cd ..\server
 npm test
 ```
 
 ## PostgreSQL and Prisma
 
-PostgreSQL credentials are not included. Copy `server/.env.example` to `server/.env`, replace the placeholder `DATABASE_URL`, and run:
+No usable database URL is configured in the current environment; no database connection or migration is claimed.
+
+After adding a valid PostgreSQL URL to `server/.env`, run:
 
 ```powershell
 cd server
+npx prisma validate
 npx prisma generate
-npx prisma migrate dev --name init
+npx prisma migrate dev --name day2_model_catalogue
 ```
 
-The schema currently prepares `Report`, `Workload`, `ModelPricing`, and `Lead` models. No database connection or migration has been claimed until credentials are provided.
+The schema has `Report`, `Workload`, `Model`, `ModelPricing`, and `Lead` models. `Workload` references its provider/model catalogue entry and report; `Lead` references its report. The API currently does not write to these tables.
 
-## Planned features
+## Pricing and model classification
 
-- Plain-English AI workload intake
-- Deterministic cost engine
-- Results page and charts
-- Lead capture and transactional email
-- Public shareable reports
+Prices are sourced from provider-owned API pricing/model documentation, not estimated. Catalogued rates are a point-in-time snapshot verified on 2026-12-15. Review [PRICING_SOURCES.md](./PRICING_SOURCES.md) for rate-specific assumptions and [MODEL_TIERS.md](./MODEL_TIERS.md) for the qualitative tiering limitations.
+
+## Day 1 and Day 2 build record
+
+See [BUILD_LOG.md](./BUILD_LOG.md). Hours are reported only when recorded.
+
+## Later work
+
+- Deterministic cost and savings engine.
+- Results page with model comparisons and charts.
+- Plain-English workload intake and review.
+- Report persistence, lead capture, email, and public report pages.
