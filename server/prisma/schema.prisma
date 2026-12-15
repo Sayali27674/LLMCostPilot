@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Report {
+  id        String     @id @default(cuid())
+  publicId  String     @unique
+  workloads Workload[]
+  lead      Lead?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Workload {
+  id                     String   @id @default(cuid())
+  reportId               String
+  report                 Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  provider               String
+  model                  String
+  monthlyRequests        Int
+  inputTokensPerRequest  Int
+  outputTokensPerRequest Int
+  taskType               String
+  qualityRequirement     String
+  repeatedPrefixPercent  Int
+  batchEligiblePercent   Int
+  createdAt              DateTime @default(now())
+}
+
+model ModelPricing {
+  id            String   @id @default(cuid())
+  provider      String
+  modelName     String
+  inputPricePerMillion  Decimal
+  outputPricePerMillion Decimal
+  sourceUrl     String?
+  effectiveAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  @@unique([provider, modelName, effectiveAt])
+}
+
+model Lead {
+  id        String   @id @default(cuid())
+  reportId  String   @unique
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  email     String
+  company   String?
+  createdAt DateTime @default(now())
+}
