@@ -14,3 +14,13 @@ export async function validateWorkloads(workloads) {
   const response = await api.post("/workloads/validate", { workloads });
   return response.data;
 }
+
+export async function estimateWorkloads(workloads) {
+  const response = await api.post("/workloads/estimate", { workloads });
+  return response.data;
+}
+
+export async function calculateCosts(workloads) {
+  const response = await api.post("/cost/calculate", { workloads });
+  return response.data;
+}

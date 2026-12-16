@@ -2,6 +2,8 @@ import { z } from "zod";
 import { MODEL_CATALOGUE, PROVIDERS } from "../src/data/modelCatalogue.js";
 
 const workloadSchema = z.object({
+  id: z.string().min(1).optional(),
+  workloadId: z.string().min(1).optional(),
   provider: z.enum(PROVIDERS, {
     error: "Choose a provider from the supported provider list.",
   }),

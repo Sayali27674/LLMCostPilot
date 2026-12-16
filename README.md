@@ -1,6 +1,6 @@
 # Meterline — LLM Cost Optimizer
 
-Meterline helps engineering teams understand their LLM workloads and find models that may fit their cost and quality requirements. The Day 2 application provides a sourced model catalogue and validates workload inputs on the backend; cost calculations and recommendations are future work.
+Meterline helps engineering teams understand their LLM workloads and find models that may fit their cost and quality requirements. The Phase 2 application provides a sourced model catalogue and validates workload inputs on the backend; cost calculations and recommendations are future work.
 
 ## Current features
 
@@ -8,6 +8,9 @@ Meterline helps engineering teams understand their LLM workloads and find models
 - Add, remove, reset, and locally persist multiple workload lines.
 - Provider and model choices loaded from the backend catalogue.
 - Server-side workload validation with field-level error messages.
+- Deterministic baseline and optimized cost calculations.
+- Model downgrade, routing, caching, batch-unavailability, and committed-capacity strategies.
+- Preliminary cost report view with returned workload data.
 - API health check and provider-specific model lookup.
 - Initial PostgreSQL/Prisma schema for reports, workloads, models, model pricing history, and leads.
 - Official-source pricing notes in [PRICING_SOURCES.md](./PRICING_SOURCES.md).
@@ -138,6 +141,16 @@ Accepted quality requirements: `Must stay frontier`, `Good enough is fine`, `Che
 
 Invalid input returns HTTP 400 with a readable `message` and an `errors` array containing field paths and explanations. The endpoint validates only; it does not persist or calculate costs.
 
+### `POST /api/cost/calculate`
+
+Validates and calculates one or more workloads. The response includes baseline input/output costs, model downgrade and routing recommendations, caching assumptions, unavailable batch pricing, the assignment's assumed committed-capacity discount, and safety-capped monthly/annual savings.
+
+Models with unavailable public per-token prices are explicitly reported and excluded from priced totals.
+
+### `POST /api/workloads/estimate`
+
+Compatibility estimate endpoint backed by the complete deterministic cost engine. It validates workloads and returns the combined cost result plus compatibility monthly/annual summary fields.
+
 ## Tests and build
 
 ```powershell
@@ -169,13 +182,12 @@ The schema has `Report`, `Workload`, `Model`, `ModelPricing`, and `Lead` models.
 
 Prices are sourced from provider-owned API pricing/model documentation, not estimated. Catalogued rates are a point-in-time snapshot verified on 2026-12-15. Review [PRICING_SOURCES.md](./PRICING_SOURCES.md) for rate-specific assumptions and [MODEL_TIERS.md](./MODEL_TIERS.md) for the qualitative tiering limitations.
 
-## Day 1 and Day 2 build record
+## Build record
 
 See [BUILD_LOG.md](./BUILD_LOG.md). Hours are reported only when recorded.
 
 ## Later work
 
-- Deterministic cost and savings engine.
-- Results page with model comparisons and charts.
+- Persistent reports and public report links.
 - Plain-English workload intake and review.
-- Report persistence, lead capture, email, and public report pages.
+- Lead capture, email delivery, and public report pages.

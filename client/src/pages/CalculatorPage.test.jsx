@@ -5,10 +5,10 @@ import CalculatorPage from "./CalculatorPage";
 
 vi.mock("../services/api", () => ({
   fetchModelCatalogue: vi.fn(),
-  validateWorkloads: vi.fn(),
+  calculateCosts: vi.fn(),
 }));
 
-import { fetchModelCatalogue, validateWorkloads } from "../services/api";
+import { calculateCosts, fetchModelCatalogue } from "../services/api";
 
 const modelCatalogue = {
   success: true,
@@ -39,7 +39,7 @@ describe("CalculatorPage", () => {
   it("shows required field validation", async () => {
     render(<BrowserRouter><CalculatorPage /></BrowserRouter>);
     await screen.findByRole("option", { name: "OpenAI" });
-    fireEvent.click(screen.getByRole("button", { name: /validate workloads/i }));
+    fireEvent.click(screen.getByRole("button", { name: /calculate costs/i }));
     expect(screen.getAllByText("This field is required.").length).toBeGreaterThan(0);
   });
 
@@ -51,8 +51,28 @@ describe("CalculatorPage", () => {
     expect(fetchModelCatalogue).toHaveBeenCalledOnce();
   });
 
-  it("submits valid workloads to backend validation", async () => {
-    validateWorkloads.mockResolvedValue({ success: true });
+  it("submits valid workloads and shows cost estimates", async () => {
+    calculateCosts.mockResolvedValue({
+      success: true,
+      result: {
+        id: "report-test",
+        monthlyCost: 1.25,
+        totalCurrentMonthlyCost: 1.25,
+        totalOptimizedMonthlyCost: 1,
+        totalMonthlySavings: 0.25,
+        workloads: [{
+          workloadId: "workload-1",
+          provider: "OpenAI",
+          currentProvider: "OpenAI",
+          currentModel: "gpt-5.4-mini",
+          calculationStatus: "calculated",
+          currentTotalCost: 1.25,
+          finalOptimizedMonthlyCost: 1,
+          savingsPercentage: 20,
+        }],
+        assumptions: ["Test assumptions."],
+      },
+    });
     render(<BrowserRouter><CalculatorPage /></BrowserRouter>);
 
     await screen.findByRole("option", { name: "OpenAI" });
@@ -66,10 +86,10 @@ describe("CalculatorPage", () => {
     fireEvent.change(screen.getByLabelText("Quality requirement"), { target: { value: "Good enough is fine" } });
     fireEvent.change(screen.getByLabelText(/Repeated input prefix/), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText(/Batch-eligible requests/), { target: { value: "10" } });
-    fireEvent.click(screen.getByRole("button", { name: /validate workloads/i }));
+    fireEvent.click(screen.getByRole("button", { name: /calculate costs/i }));
 
-    expect(await screen.findByText(/passed backend validation/i)).toBeInTheDocument();
-    expect(validateWorkloads).toHaveBeenCalledWith([expect.objectContaining({
+    await vi.waitFor(() => expect(calculateCosts).toHaveBeenCalledOnce());
+    expect(calculateCosts).toHaveBeenCalledWith([expect.objectContaining({
       provider: "OpenAI",
       model: "gpt-5.4-mini",
       monthlyRequests: 1000,

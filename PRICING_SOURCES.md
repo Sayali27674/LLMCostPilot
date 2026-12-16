@@ -28,3 +28,10 @@ Each catalogue row in `server/src/data/modelCatalogue.js` retains its source URL
 - `null` means **unavailable from the cited public token-rate source**. It is not zero and must not be used as zero in cost calculations.
 - Advertised token rates do not include discounts negotiated for an individual account, taxes, provisioned capacity, image/audio/tool costs, minimums, or usage patterns beyond the stated pricing basis.
 - This is a small representative catalogue, not a complete list of every model or endpoint. Check the linked live provider pages before making purchasing decisions.
+
+## Cost-engine limitations
+
+- Cached input: only separate `cachedInputPricePerMillion` values in the catalogue are used. Cache write prices are not catalogued and are not assumed.
+- Prompt caching: the engine uses a configurable 50% planning hit assumption for repeated-prefix traffic. This is a theoretical planning assumption, not a verified provider cache-hit guarantee.
+- Batch: no verified cross-provider batch price or discount exists in the catalogue. Batch savings remain unavailable.
+- Committed capacity: the engine applies the assignment's assumed 20% discount only as a labelled planning scenario, not as a provider-verified universal rate.

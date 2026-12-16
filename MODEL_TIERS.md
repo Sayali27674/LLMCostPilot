@@ -35,3 +35,13 @@ The names and family roles reflect provider descriptions available when the cata
 - Quality, latency, context behavior, safety, and cost depend on prompts, settings, endpoint, data, and account terms.
 - Model tiers are not interchangeable with the calculator's user-entered quality requirement (`Must stay frontier`, `Good enough is fine`, or `Cheapest that works`).
 - Validate candidate models with representative workload evaluations before routing production traffic.
+
+## Task suitability rules for recommendations
+
+The following conservative rules are used by the cost engine:
+
+- `Must stay frontier`: only models labelled `frontier`.
+- `Good enough is fine`: frontier and balanced models are allowed; economy models are allowed for Classification / Extraction, Summarization, and RAG / Q&A tasks.
+- `Cheapest that works`: economy and higher tiers can be considered, with economy excluded for Code Generation and Agentic / Multi-step workloads.
+
+Routing is additionally limited to Chat, Classification / Extraction, Summarization, and RAG / Q&A. Frontier-quality workloads are never routed to cheaper tiers.

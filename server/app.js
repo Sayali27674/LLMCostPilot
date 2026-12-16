@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import healthRoutes from "./routes/healthRoutes.js";
 import modelsRoutes from "./routes/modelsRoutes.js";
 import workloadsRoutes from "./routes/workloadsRoutes.js";
+import costRoutes from "./routes/costRoutes.js";
 import { notFoundHandler } from "./middleware/notFoundHandler.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
@@ -17,6 +18,7 @@ app.use(express.json());
 app.use("/api", healthRoutes);
 app.use("/api/models", modelsRoutes);
 app.use("/api/workloads", workloadsRoutes);
+app.use("/api/cost", costRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

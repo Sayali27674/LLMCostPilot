@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, RotateCcw, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
 import Navbar from "../components/Navbar";
 import { clearWorkloads, loadWorkloads, saveWorkloads } from "../utils/workloadStorage";
-import { fetchModelCatalogue, validateWorkloads } from "../services/api";
+import { calculateCosts, fetchModelCatalogue } from "../services/api";
+import { saveCostResult } from "../utils/resultStorage";
 
 const TASK_TYPES = ["Chat", "Classification / Extraction", "Summarization", "Code Generation", "RAG / Q&A", "Agentic / Multi-step"];
 const QUALITY_OPTIONS = ["Must stay frontier", "Good enough is fine", "Cheapest that works"];
@@ -23,6 +25,7 @@ function createWorkload() {
 }
 
 export default function CalculatorPage() {
+  const navigate = useNavigate();
   const [workloads, setWorkloads] = useState(() => loadWorkloads([createWorkload()]));
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -32,6 +35,7 @@ export default function CalculatorPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
   const [catalogueError, setCatalogueError] = useState("");
+  const [estimate, setEstimate] = useState(null);
 
   useEffect(() => saveWorkloads(workloads), [workloads]);
 
@@ -74,18 +78,21 @@ export default function CalculatorPage() {
     });
     setSubmitted(false);
     setApiError("");
+    setEstimate(null);
   }
 
   function addWorkload() {
     setWorkloads((current) => [...current, createWorkload()]);
     setErrors({});
     setSubmitted(false);
+    setEstimate(null);
   }
 
   function removeWorkload(id) {
     setWorkloads((current) => current.length === 1 ? [createWorkload()] : current.filter((item) => item.id !== id));
     setErrors({});
     setSubmitted(false);
+    setEstimate(null);
   }
 
   function resetForm() {
@@ -94,6 +101,7 @@ export default function CalculatorPage() {
     setErrors({});
     setSubmitted(false);
     setApiError("");
+    setEstimate(null);
   }
 
   function validate() {
@@ -127,6 +135,7 @@ export default function CalculatorPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     setApiError("");
+    setEstimate(null);
     if (!validate()) return;
 
     const payload = workloads.map((item) => ({
@@ -143,11 +152,10 @@ export default function CalculatorPage() {
 
     setIsSubmitting(true);
     try {
-      await validateWorkloads(payload);
-      setSubmitted(true);
-      requestAnimationFrame(() => {
-        document.querySelector(".success-banner")?.scrollIntoView({ behavior: "smooth" });
-      });
+      const response = await calculateCosts(payload);
+      const reportId = crypto.randomUUID();
+      saveCostResult({ id: reportId, createdAt: new Date().toISOString(), ...response.result });
+      navigate(`/report/${reportId}`);
     } catch (error) {
       const response = error.response?.data;
       if (response?.errors) {
@@ -181,7 +189,33 @@ export default function CalculatorPage() {
         </header>
         {catalogueError && <div className="api-error" role="alert"><AlertCircle size={18} /><span>{catalogueError}</span><button type="button" onClick={retryCatalogue}>Retry</button></div>}
         {apiError && <div className="api-error" role="alert"><AlertCircle size={18} /><span>{apiError}</span></div>}
-        {submitted && <div className="success-banner"><CheckCircle2 size={18} /> Workloads passed backend validation and remain saved locally.</div>}
+        {submitted && <div className="success-banner"><CheckCircle2 size={18} /> Cost estimates generated and workloads remain saved locally.</div>}
+        {estimate && (
+          <section className="estimate-results" aria-live="polite">
+            <div className="estimate-summary">
+              <div><span>Estimated monthly cost</span><strong>${estimate.monthlyCost.toFixed(2)}</strong></div>
+              <div><span>Estimated annual cost</span><strong>${estimate.annualCost.toFixed(2)}</strong></div>
+              <div><span>Potential monthly savings</span><strong>${estimate.monthlySavings.toFixed(2)}</strong></div>
+            </div>
+            {estimate.workloads.map((item, index) => (
+              <div className="estimate-workload" key={`${item.provider}-${item.model}-${index}`}>
+                <div>
+                  <strong>{item.current?.displayName || item.model}</strong>
+                  {item.pricingUnavailable
+                    ? <p>Public per-token pricing is unavailable for this model.</p>
+                    : <p>Current estimate: ${item.current.monthlyCost.toFixed(2)} / month</p>}
+                </div>
+                {item.cheapest && (
+                  <div>
+                    <strong>Lowest estimated: {item.cheapest.displayName}</strong>
+                    <p>{item.cheapest.provider} - ${item.cheapest.monthlyCost.toFixed(2)} / month</p>
+                  </div>
+                )}
+              </div>
+            ))}
+            <p className="estimate-assumption">{estimate.assumptions.join(" ")}</p>
+          </section>
+        )}
         <form onSubmit={handleSubmit} noValidate>
           {workloads.map((item, index) => (
             <section className="workload-card" key={item.id}>
@@ -235,7 +269,7 @@ export default function CalculatorPage() {
           <div className="form-actions">
             <button className="button secondary" type="button" onClick={addWorkload}><Plus size={18} /> Add workload</button>
             <button className="button primary" type="submit" disabled={isSubmitting || isLoadingModels || Boolean(catalogueError)}>
-              {isSubmitting ? <><LoaderCircle className="spinner" size={18} /> Validating...</> : "Validate workloads"}
+              {isSubmitting ? <><LoaderCircle className="spinner" size={18} /> Calculating...</> : "Calculate costs"}
             </button>
           </div>
         </form>

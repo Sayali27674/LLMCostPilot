@@ -1,6 +1,6 @@
-# Build Log
+﻿# Build Log
 
-## Day 1 — 2026-12-15
+## Phase 1 â€” 2026-12-15
 
 **Hours worked:** Not recorded.
 
@@ -10,9 +10,9 @@
 
 **Stuck on:** Initial Vite dependency resolution and low free space on the C drive; resolved by pinning compatible Vite packages and using a D drive npm cache.
 
-**Tomorrow:** Review workload input, verify model catalogue and official model pricing sources, and create backend workload validation.
+**Next Phase:** Review workload input, verify model catalogue and official model pricing sources, and create backend workload validation.
 
-## Day 2 — 2026-12-15
+## Phase 2 â€” 2026-12-16
 
 **Hours worked:** Not recorded.
 
@@ -22,9 +22,21 @@
 
 **Stuck on:** No usable PostgreSQL URL was available, so the schema was validated and the Prisma client generated, but no database connection or migration was run.
 
-**Tomorrow:** Define the deterministic cost-engine inputs, pricing assumptions, and focused unit tests before implementing estimates.
+**Next Phase:** Define the deterministic cost-engine inputs, pricing assumptions, and focused unit tests before implementing estimates.
 
-## Day 3 — YYYY-MM-DD
+## Phase 3 â€” 2026-12-16
+
+**Hours worked:** Not recorded.
+
+**Shipped today:** Added a deterministic server-side cost engine and estimate endpoint, monthly and annual cost totals, cached-input handling, quality-tier alternatives, pricing-unavailable handling, and calculator estimate results.
+
+**Learned:** Cost estimates should disclose unsupported assumptions rather than applying a batch or cache discount without sourced provider rules.
+
+**Stuck on:** Verified batch prices and cache-write rates are unavailable in the catalogue, so those strategies are explicitly not applied.
+
+**Next Phase:** Add report persistence and public report links, then add charts and lead capture.
+
+## Phase 4 â€” YYYY-MM-DD
 
 **Hours worked:** Not recorded.
 
@@ -34,21 +46,9 @@
 
 **Stuck on:** 
 
-**Tomorrow:** 
+**Next Phase:** 
 
-## Day 4 — YYYY-MM-DD
-
-**Hours worked:** Not recorded.
-
-**Shipped today:** 
-
-**Learned:** 
-
-**Stuck on:** 
-
-**Tomorrow:** 
-
-## Day 5 — YYYY-MM-DD
+## Phase 5 â€” YYYY-MM-DD
 
 **Hours worked:** Not recorded.
 
@@ -58,9 +58,9 @@
 
 **Stuck on:** 
 
-**Tomorrow:** 
+**Next Phase:** 
 
-## Day 6 — YYYY-MM-DD
+## Phase 6 â€” YYYY-MM-DD
 
 **Hours worked:** Not recorded.
 
@@ -70,4 +70,5 @@
 
 **Stuck on:** 
 
-**Tomorrow:** 
+**Next Phase:** 
+
