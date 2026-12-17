@@ -1,7 +1,6 @@
-﻿# Build Log
+# Build Log
 
-## Phase 1 â€” 2026-12-15
-
+## Day 1 - 2026-12-15
 **Hours worked:** Not recorded.
 
 **Shipped today:** React and Express foundations, professional landing page, workload calculator, add/remove/reset controls, localStorage persistence, basic validation, application routes, health endpoint, Prisma schema, documentation, and test setup.
@@ -10,10 +9,9 @@
 
 **Stuck on:** Initial Vite dependency resolution and low free space on the C drive; resolved by pinning compatible Vite packages and using a D drive npm cache.
 
-**Next Phase:** Review workload input, verify model catalogue and official model pricing sources, and create backend workload validation.
+**Tomorrow:** Review workload input, verify model catalogue and official model pricing sources, and create backend workload validation.
 
-## Phase 2 â€” 2026-12-16
-
+## Day 2 - 2026-12-16
 **Hours worked:** Not recorded.
 
 **Shipped today:** Added an official-source model catalogue for OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq, and Together; model and provider API routes; Zod workload validation; Axios catalogue loading and validation submission in the calculator; Prisma Model schema and environment template; API and UI tests; pricing, model-tier, and setup documentation.
@@ -22,34 +20,31 @@
 
 **Stuck on:** No usable PostgreSQL URL was available, so the schema was validated and the Prisma client generated, but no database connection or migration was run.
 
-**Next Phase:** Define the deterministic cost-engine inputs, pricing assumptions, and focused unit tests before implementing estimates.
+**Tomorrow:** Define deterministic cost-engine inputs, pricing assumptions, and focused unit tests before implementing estimates.
 
-## Phase 3 â€” 2026-12-16
-
+## Day 3 - 2026-12-16
 **Hours worked:** Not recorded.
 
-**Shipped today:** Added a deterministic server-side cost engine and estimate endpoint, monthly and annual cost totals, cached-input handling, quality-tier alternatives, pricing-unavailable handling, and calculator estimate results.
+**Shipped today:** Added the deterministic server-side cost engine, `/api/cost/calculate`, baseline and optimization strategies, model downgrade, caching, routing, committed-capacity assumptions, unavailable-pricing handling, and preliminary cost results UI.
 
-**Learned:** Cost estimates should disclose unsupported assumptions rather than applying a batch or cache discount without sourced provider rules.
+**Learned:** Sequential optimization is more defensible than adding independent savings percentages because strategies can overlap.
 
-**Stuck on:** Verified batch prices and cache-write rates are unavailable in the catalogue, so those strategies are explicitly not applied.
+**Stuck on:** Verified batch pricing and cache-write rates were unavailable in the public catalogue, so these strategies remain explicitly unavailable.
 
-**Next Phase:** Add report persistence and public report links, then add charts and lead capture.
+**Tomorrow:** Build plain-English workload intake and complete the results dashboard.
 
-## Phase 4 â€” YYYY-MM-DD
-
+## Day 4 - 2026-12-17
 **Hours worked:** Not recorded.
 
-**Shipped today:** 
+**Shipped today:** Added server-only AI workload extraction, Zod extraction validation, source metadata, plain-English and manual fallback UI, extraction review confirmation, per-IP rate limiting, an estimated $5 daily AI-spend guard, a complete results dashboard with Recharts, per-workload breakdown, top-three model comparison, business messaging, copy, print, edit, recalculate, and new-analysis actions.
 
-**Learned:** 
+**Learned:** AI should extract and label workload facts only; deterministic pricing, savings, chart values, and business thresholds must remain separate server-side calculations.
 
-**Stuck on:** 
+**Stuck on:** Provider usage reporting and verified batch/cache-write pricing were not available, so the daily guard uses an operator-configured estimated cost and batch/cache-write savings remain unavailable.
 
-**Next Phase:** 
+**Tomorrow:** Add database report persistence and public report hosting.
 
-## Phase 5 â€” YYYY-MM-DD
-
+## Day 5 - YYYY-MM-DD
 **Hours worked:** Not recorded.
 
 **Shipped today:** 
@@ -58,10 +53,9 @@
 
 **Stuck on:** 
 
-**Next Phase:** 
+**Tomorrow:** 
 
-## Phase 6 â€” YYYY-MM-DD
-
+## Day 6 - YYYY-MM-DD
 **Hours worked:** Not recorded.
 
 **Shipped today:** 
@@ -70,5 +64,4 @@
 
 **Stuck on:** 
 
-**Next Phase:** 
-
+**Tomorrow:** 

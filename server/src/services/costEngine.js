@@ -238,7 +238,7 @@ export function calculateWorkloadCost(workload) {
       routingCost = (routedModelCost?.monthlyCost ?? 0) + (remainingCost?.monthlyCost ?? 0);
       strategies.routing = {
         status: "applied",
-        monthlySavings: Math.max(0, (preRoutingCost ?? 0) - routingCost),
+        monthlySavings: Math.max(0, (current?.monthlyCost ?? 0) - routingCost),
         routedModel: routingModel.modelId,
         assumedTrafficShare: ROUTING_SHARE,
         reason: "A documented 30% routing share is applied only to simple, non-frontier-required task types.",
@@ -361,7 +361,9 @@ export function calculateWorkloadCost(workload) {
     recommendedTotalCost: finalCost == null ? null : finalOptimizedMonthlyCost,
     optimizationStrategies: strategies,
     savingsByStrategy: {
-      modelDowngrade: strategies.modelDowngrade.monthlySavings,
+      modelDowngrade: strategies.routing.status === "applied"
+        ? 0
+        : strategies.modelDowngrade.monthlySavings,
       caching: strategies.caching.monthlySavings,
       batch: 0,
       routing: strategies.routing.monthlySavings,
@@ -382,11 +384,40 @@ export function calculateWorkloadCost(workload) {
     pricingUnavailable: finalCost == null,
     batchDiscountApplied: false,
     current: finalCost == null ? null : current,
+    recommendedReason: downgradeModel
+      ? "The cheaper eligible model satisfies the selected quality and task rules."
+      : current
+        ? "No cheaper eligible model was found; the current model remains the safest listed baseline."
+        : "Recommendation unavailable because current model pricing is missing.",
+    recommendedTradeoffs: downgradeModel
+      ? ["Quality labels are editorial and must be validated with representative prompts."]
+      : ["No suitable catalogue alternative was identified."],
+    recommendedMonthlyCost: downgradeCost?.monthlyCost ?? null,
     alternatives: alternatives.map((candidate) => ({
       modelId: candidate.model.modelId,
       displayName: candidate.model.displayName,
       provider: candidate.model.provider,
+      modelTier: candidate.model.modelTier,
+      qualityTier: candidate.model.qualityTier,
       monthlyCost: candidate.cost.monthlyCost,
+      monthlySavings: current ? Math.max(0, current.monthlyCost - candidate.cost.monthlyCost) : 0,
+      advantages: candidate.model.qualityTier === "economy"
+        ? ["Lower catalogued token price."]
+        : ["Lower catalogued token price than the current model."],
+      limitations: candidate.model.qualityTier === "frontier"
+        ? ["Quality label is informational; validate on representative prompts."]
+        : ["Smaller or different capability tier; validate quality for this task."],
+    })),
+    topThreeAlternatives: alternatives.slice(0, 3).map((candidate) => ({
+      modelId: candidate.model.modelId,
+      displayName: candidate.model.displayName,
+      provider: candidate.model.provider,
+      modelTier: candidate.model.modelTier,
+      qualityTier: candidate.model.qualityTier,
+      monthlyCost: candidate.cost.monthlyCost,
+      monthlySavings: current ? Math.max(0, current.monthlyCost - candidate.cost.monthlyCost) : 0,
+      advantages: ["Lower catalogued token price than the current model."],
+      limitations: ["Quality is editorial; validate with representative prompts before production use."],
     })),
     cheapest: alternatives[0] ? {
       modelId: alternatives[0].model.modelId,

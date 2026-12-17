@@ -24,3 +24,8 @@ export async function calculateCosts(workloads) {
   const response = await api.post("/cost/calculate", { workloads });
   return response.data;
 }
+
+export async function parseWorkloadDescription(description) {
+  const response = await api.post("/intake/parse", { description });
+  return response.data;
+}

@@ -69,3 +69,30 @@ This is applied after the other sequential strategies. It is not treated as a ve
 The engine calculates the final cost from its resulting traffic groups instead of adding strategy savings percentages. Final cost is capped at baseline cost, savings are capped at current spending, and the savings percentage is capped at 100%.
 
 Missing public pricing makes a workload unavailable rather than free or zero-cost.
+
+## AI workload intake architecture
+
+The browser sends plaintext descriptions to `POST /api/intake/parse`. React never receives or stores the server-side AI key. The Express route validates the 20–4,000 character description, applies a per-IP minute limit and an operator-configured estimated-cost daily guard, then calls the configured OpenAI-compatible Chat Completions endpoint.
+
+The provider response must be JSON. `workloadIntakeService.js` removes only a Markdown code fence, parses JSON, and validates it with Zod against the catalogue. Each extracted field includes `explicit`, `inferred`, or `missing` metadata.
+
+The normalized result is sent back to the calculator. Users review and edit values, then explicitly confirm them before `POST /api/cost/calculate` is called. Cost values never come from the LLM.
+
+## AI protection and fallback
+
+- API key is server-only.
+- Input is length-limited.
+- Requests are limited to five per IP per minute.
+- The daily cap is based on an environment-configured estimated cost per call, not provider-verified usage until usage reporting is added.
+- A configured $5 limit stops calls after the estimated cumulative spend reaches $5.
+- Temporary HTTP 429 responses are retried at most twice after the initial attempt, using `Retry-After` seconds or HTTP dates when supplied. If the delay would exceed the 15-second request deadline, the retry is not attempted.
+- HTTP 429 quota/billing errors are classified separately and are never retried. HTTP 401, model-access errors, provider timeouts, and connection resets receive distinct safe error codes.
+- Provider status, allowlisted error code/type, and request ID are exposed as sanitized diagnostics; provider error prose, prompts, and API keys are not returned or logged.
+- Timeouts, rate limits, malformed JSON, invalid schema, missing configuration, and provider failures offer manual entry.
+- Prompt text and API keys are not logged.
+
+The $5 cap is a best-effort, in-memory application guard. Each outbound provider attempt, including retry attempts, reserves the configured estimated cost before sending. A server restart resets the in-memory daily total. Provider latency, delayed usage reporting, or an incorrect per-attempt estimate can affect its precision; the cap is not guaranteed by the provider.
+
+## Results dashboard data flow
+
+`calculateCombinedCost` remains the only cost calculation service. The calculator saves the returned result in session storage and opens `/report/:id`. The report page is presentation-only: it formats headline totals, renders Recharts visualizations, presents strategy details and top-three alternatives, and offers copy, print, edit, recalculate, and new-analysis actions. No report persistence or public hosting is implemented.
