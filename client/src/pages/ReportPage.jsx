@@ -1,26 +1,100 @@
 import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Copy, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Navbar from "../components/Navbar";
-import { loadCostResult } from "../utils/resultStorage";
+import { fetchReport, submitLead } from "../services/api";
 import { clearWorkloads } from "../utils/workloadStorage";
+
+function getEmailStatusMessage(email = {}) {
+  if (email.status === "accepted") {
+    return "Resend accepted the email request. Delivery may take a little while; check the recipient inbox.";
+  }
+  if (email.status === "mocked") return "Your request was saved. Mock mode is enabled, so no email was sent.";
+  if (email.status === "test_skipped") return "Your request was saved. Test mode intentionally skipped sending email.";
+  if (email.status === "not_configured") {
+    return email.reason === "missing_configuration"
+      ? "Your request was saved, but the server is missing required email configuration."
+      : "Your request was saved, but transactional email is not configured on the server.";
+  }
+  if (email.status === "invalid_sender") {
+    return "Your request was saved, but the configured sender address has an invalid format.";
+  }
+  if (email.status === "unsupported_provider") {
+    return "Your request was saved, but the configured email provider is unsupported.";
+  }
+  const failureMessages = {
+    authentication_rejected: "Resend rejected the API credentials. Verify EMAIL_API_KEY.",
+    sender_not_authorized: "Resend did not authorize the sender. Verify the sender domain in Resend.",
+    invalid_request: "Resend rejected the email request. Check the sender and request configuration.",
+    rate_limited: "Resend rate-limited the request. Try again later.",
+    provider_unavailable: "Resend is temporarily unavailable. Try again later.",
+    timeout: "The email provider request timed out. Check server connectivity and try again.",
+    network_error: "The server could not connect to the email provider. Check server networking.",
+    request_error: "The email provider request failed before acceptance.",
+    provider_response_unconfirmed: "The email provider response did not confirm acceptance.",
+  };
+  return failureMessages[email.reason]
+    || "Your request was saved, but the email provider did not confirm acceptance.";
+}
 
 export default function ReportPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const result = loadCostResult();
-  const matches = result?.id === id;
+  const [reportState, setReportState] = useState({ id: null, result: null, error: "" });
+  const isLoading = reportState.id !== id;
+  const result = isLoading ? null : reportState.result;
+  const reportError = isLoading ? "" : reportState.error;
+  const [copyMessage, setCopyMessage] = useState("");
+  const [leadSkipped, setLeadSkipped] = useState(false);
+  const [leadSubmitted, setLeadSubmitted] = useState(false);
+  const [leadLoading, setLeadLoading] = useState(false);
+  const [leadError, setLeadError] = useState("");
+  const [leadMessage, setLeadMessage] = useState("");
+  const [lead, setLead] = useState({
+    email: "",
+    company: "",
+    jobRole: "",
+    monthlySpendBand: "",
+    privacyAcknowledged: false,
+  });
 
-  if (!matches) {
+  useEffect(() => {
+    let active = true;
+    fetchReport(id)
+      .then((response) => {
+        if (active) setReportState({ id, result: response.report, error: "" });
+      })
+      .catch((error) => {
+        if (active) {
+          setReportState({
+            id,
+            result: null,
+            error: error.response?.status === 404
+              ? "This shareable report could not be found."
+              : error.response?.data?.message || "The report could not be loaded. Please try again.",
+          });
+        }
+      })
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (isLoading) {
+    return <><Navbar /><main className="simple-page"><div className="simple-card" role="status">Loading report…</div></main></>;
+  }
+
+  if (!result) {
     return (
       <>
         <Navbar />
         <main className="simple-page">
-          <div className="simple-card">
+          <div className="simple-card" role="alert">
             <div className="eyebrow">COST REPORT</div>
-            <h1>Report not available</h1>
-            <p>Calculate a cost analysis to view this report.</p>
+            <h1>{reportError.includes("could not be found") ? "Report not found" : "Report unavailable"}</h1>
+            <p>{reportError || "Calculate a cost analysis to view this report."}</p>
             <Link className="button primary" to="/calculator">Create a workload analysis</Link>
           </div>
         </main>
@@ -65,7 +139,36 @@ export default function ReportPage() {
       `Annual savings: ${formatCurrency(result.totalAnnualSavings)}`,
       `Savings percentage: ${(result.overallSavingsPercentage || 0).toFixed(2)}%`,
     ].join("\n");
-    await navigator.clipboard?.writeText(summary);
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopyMessage("Summary copied.");
+    } catch {
+      setCopyMessage("Could not access the clipboard. Select and copy the summary manually.");
+    }
+  }
+
+  async function copyReportLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopyMessage("Shareable report link copied.");
+    } catch {
+      setCopyMessage("Could not access the clipboard. Copy the report URL from your address bar.");
+    }
+  }
+
+  async function handleLeadSubmit(event) {
+    event.preventDefault();
+    setLeadError("");
+    setLeadLoading(true);
+    try {
+      const response = await submitLead({ ...lead, publicId: result.publicId });
+      setLeadSubmitted(true);
+      setLeadMessage(getEmailStatusMessage(response.email));
+    } catch (error) {
+      setLeadError(error.response?.data?.message || "Your request could not be saved. Please try again.");
+    } finally {
+      setLeadLoading(false);
+    }
   }
 
   function startNewAnalysis() {
@@ -81,10 +184,12 @@ export default function ReportPage() {
           <div><div className="eyebrow">COST REPORT</div><h1>LLM cost analysis</h1><p>Deterministic estimates based on the entered workloads.</p></div>
           <div className="report-actions">
             <Link className="button secondary" to="/calculator"><ArrowLeft size={16} /> Edit workloads</Link>
+            <button type="button" className="button secondary" onClick={copyReportLink}><Copy size={16} /> Copy report link</button>
             <button type="button" className="button secondary" onClick={copySummary}><Copy size={16} /> Copy summary</button>
             <button type="button" className="button secondary" onClick={() => window.print()}><Printer size={16} /> Print</button>
           </div>
         </header>
+        {copyMessage && <p className="copy-feedback" role="status">{copyMessage}</p>}
         <section className="headline-metrics" aria-label="Cost summary">
           <article><span>Current monthly spend</span><strong>{formatCurrency(result.totalCurrentMonthlyCost)}</strong></article>
           <article><span>Optimized monthly spend</span><strong>{formatCurrency(result.totalOptimizedMonthlyCost)}</strong></article>
@@ -196,6 +301,50 @@ export default function ReportPage() {
 
         {result.warnings?.length > 0 && <section className="dashboard-card warning-card"><h2>Warnings and limitations</h2>{result.warnings.map((warning) => <p key={warning}>{warning}</p>)}</section>}
         {result.assumptions?.length > 0 && <section className="dashboard-card warning-card"><h2>Calculation assumptions</h2>{result.assumptions.map((assumption) => <p key={assumption}>{assumption}</p>)}</section>}
+
+        <section className="lead-capture dashboard-card">
+          <h2>Want this report in your inbox?</h2>
+          <p>We’ll email the shareable report link you requested. This is not a marketing subscription.</p>
+          {leadSubmitted ? (
+            <p className="success-banner" role="status">{leadMessage}</p>
+          ) : leadSkipped ? (
+            <p role="status">No email requested. You can still use and share this report.</p>
+          ) : (
+            <>
+              {leadError && <p className="api-error" role="alert">{leadError}</p>}
+              <form className="lead-form" onSubmit={handleLeadSubmit}>
+                <label className="field">Email address
+                  <input type="email" required maxLength="254" autoComplete="email" value={lead.email} onChange={(event) => setLead({ ...lead, email: event.target.value })} />
+                </label>
+                <label className="field">Company (optional)
+                  <input type="text" maxLength="120" autoComplete="organization" value={lead.company} onChange={(event) => setLead({ ...lead, company: event.target.value })} />
+                </label>
+                <label className="field">Job role (optional)
+                  <input type="text" maxLength="120" autoComplete="organization-title" value={lead.jobRole} onChange={(event) => setLead({ ...lead, jobRole: event.target.value })} />
+                </label>
+                <label className="field">Monthly LLM spend (optional)
+                  <select value={lead.monthlySpendBand} onChange={(event) => setLead({ ...lead, monthlySpendBand: event.target.value })}>
+                    <option value="">Select a band</option>
+                    <option>Less than $100/month</option>
+                    <option>$100–$500/month</option>
+                    <option>$500–$1,000/month</option>
+                    <option>$1,000–$5,000/month</option>
+                    <option>More than $5,000/month</option>
+                    <option>Not sure</option>
+                  </select>
+                </label>
+                <label className="privacy-acknowledgement">
+                  <input type="checkbox" required checked={lead.privacyAcknowledged} onChange={(event) => setLead({ ...lead, privacyAcknowledged: event.target.checked })} />
+                  I understand my email is used to send this report link. This does not opt me into marketing.
+                </label>
+                <div className="lead-actions">
+                  <button type="submit" className="button primary" disabled={leadLoading}>{leadLoading ? "Saving..." : "Email me the report"}</button>
+                  <button type="button" className="button secondary" onClick={() => setLeadSkipped(true)}>Skip</button>
+                </div>
+              </form>
+            </>
+          )}
+        </section>
 
         <footer className="report-footer">
           <button type="button" className="button secondary" onClick={() => navigate("/calculator")}><RotateCcw size={16} /> Recalculate costs</button>

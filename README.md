@@ -13,12 +13,14 @@ Meterline helps engineering teams understand their LLM workloads and find models
 - Preliminary cost report view with returned workload data.
 - AI-assisted plain-English workload extraction with review and explicit confirmation.
 - Manual workload entry when AI intake is unavailable.
+- Persisted cost reports with unpredictable public links, crawler metadata, and a privacy-safe public view.
+- Optional, explicitly requested report-link email with lead details stored privately.
 - Complete report dashboard with workload breakdown, model comparison, charts, copy, and print actions.
 - API health check and provider-specific model lookup.
 - Initial PostgreSQL/Prisma schema for reports, workloads, models, model pricing history, and leads.
 - Official-source pricing notes in [PRICING_SOURCES.md](./PRICING_SOURCES.md).
 
-The calculator calculates results locally through the backend cost API and stores the latest workload/report data in browser storage. Database report persistence is not implemented in this phase; do not enter sensitive information.
+The server recalculates workloads with the existing deterministic cost engine before persisting each report. Public report links contain only the report's cost summary, workloads, recommendations, assumptions, and warnings; lead contact details are never included in public report responses. Treat shared report links as public.
 
 ## Technology
 
@@ -92,6 +94,21 @@ For a deployed frontend that does not share the API origin, optionally create `c
 VITE_API_BASE_URL=https://your-api-host.example/api
 ```
 
+For production, configure these server-only variables as needed:
+
+```dotenv
+CORS_ORIGIN=https://your-app.example
+APP_BASE_URL=https://your-app.example
+EMAIL_PROVIDER=resend
+EMAIL_API_KEY=
+EMAIL_FROM=Meterline <reports@your-domain.example>
+```
+
+Email is optional. `EMAIL_PROVIDER` can be `resend` or `mock`; keep the provider key server-side. The app will save a lead even when email is unconfigured or delivery fails. Test mode never sends email.
+For Resend, configure `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY`, and `EMAIL_FROM` using a sender identity authorized by a verified Resend domain. `APP_BASE_URL` controls the report link in the email. A successful response means Resend accepted the message request; it does not guarantee inbox delivery. `EMAIL_PROVIDER=mock` and automated test mode do not send email.
+
+In production, route `/api/*` and crawler-facing `/report/:publicId` requests to Express; route `/app/report/:id` to the React single-page app. Set `APP_BASE_URL` to the public frontend origin. The Vite development server already proxies `/api` and `/report` to Express.
+
 Do not put database credentials or private API keys in `VITE_` variables; Vite exposes those values to browsers. In local development, Vite proxies `/api` to `http://127.0.0.1:4000`.
 
 ## Start the applications
@@ -162,6 +179,14 @@ Validates and calculates one or more workloads. The response includes baseline i
 
 Models with unavailable public per-token prices are explicitly reported and excluded from priced totals.
 
+### Persisted reports and leads
+
+- `POST /api/reports` accepts `{ "workloads": [...] }`, recalculates the result server-side, and returns a random public ID and report URL.
+- `GET /api/reports/:publicId` returns only allowlisted public report data. It does not expose database IDs or lead records.
+- `GET /report/:publicId` serves a crawler-readable HTML report with Open Graph, Twitter, and canonical metadata; the React dashboard hydrates from the public API.
+- `GET /api/reports/:publicId/og-image` returns a generated SVG using public savings totals only.
+- `POST /api/leads` accepts the public report ID, email, optional company/role/spend band, and a required privacy acknowledgment. Submissions are rate-limited; each report accepts one lead. Email delivery is optional and its status is returned without exposing the address.
+
 ### `POST /api/intake/parse`
 
 Accepts `{ "description": "plain-English workload description" }`, with a 20–4,000 character limit. It uses the server-side AI provider to extract catalogue-valid workload fields and returns explicit/inferred/missing metadata. It never calculates prices or savings.
@@ -184,7 +209,7 @@ npm test
 
 ## PostgreSQL and Prisma
 
-No usable database URL is configured in the current environment; no database connection or migration is claimed.
+The additive `persistent_reports_and_leads` migration extends the existing `Report` and `Lead` models. It adds fields only; it does not reset or replace database contents. The migration has not been applied in the current environment because the configured PostgreSQL host was unreachable.
 
 After adding a valid PostgreSQL URL to `server/.env`, run:
 
@@ -192,10 +217,10 @@ After adding a valid PostgreSQL URL to `server/.env`, run:
 cd server
 npx prisma validate
 npx prisma generate
-npx prisma migrate dev --name day2_model_catalogue
+npx prisma migrate deploy
 ```
 
-The schema has `Report`, `Workload`, `Model`, `ModelPricing`, and `Lead` models. `Workload` references its provider/model catalogue entry and report; `Lead` references its report. The API currently does not write to these tables.
+Review the pending migration and confirm a backup/target database before applying it. `Workload` references its provider/model catalogue entry and report; `Lead` references its report. Persisted reports use a JSON snapshot of the deterministic calculation and do not modify the pricing catalogue.
 
 ## Pricing and model classification
 
@@ -203,9 +228,4 @@ Prices are sourced from provider-owned API pricing/model documentation, not esti
 
 ## Build record
 
-See [BUILD_LOG.md](./BUILD_LOG.md). Hours are reported only when recorded.
-
-## Later work
-
-- Persistent reports and public report links.
-- Lead capture, email delivery, and public report pages.
+See [BUILD_LOG.md](./BUILD_LOG.md), organized by implementation phases. Hours are reported only when recorded.

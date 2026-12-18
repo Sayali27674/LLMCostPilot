@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, RotateCcw, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
 import Navbar from "../components/Navbar";
 import { clearWorkloads, loadWorkloads, saveWorkloads } from "../utils/workloadStorage";
-import { calculateCosts, fetchModelCatalogue, parseWorkloadDescription } from "../services/api";
+import { fetchModelCatalogue, parseWorkloadDescription, saveReport } from "../services/api";
 import { saveCostResult } from "../utils/resultStorage";
 
 const TASK_TYPES = ["Chat", "Classification / Extraction", "Summarization", "Code Generation", "RAG / Q&A", "Agentic / Multi-step"];
@@ -197,10 +197,9 @@ export default function CalculatorPage() {
 
     setIsSubmitting(true);
     try {
-      const response = await calculateCosts(payload);
-      const reportId = crypto.randomUUID();
-      saveCostResult({ id: reportId, createdAt: new Date().toISOString(), ...response.result });
-      navigate(`/report/${reportId}`);
+      const response = await saveReport(payload);
+      saveCostResult({ id: response.report.publicId, ...response.report });
+      navigate(`/report/${response.report.publicId}`);
     } catch (error) {
       const response = error.response?.data;
       if (response?.errors) {

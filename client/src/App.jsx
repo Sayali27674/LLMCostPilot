@@ -12,6 +12,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/calculator" element={<CalculatorPage />} />
         <Route path="/report/:id" element={<ReportPage />} />
+        <Route path="/app/report/:id" element={<ReportPage />} />
         <Route path="/not-found" element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

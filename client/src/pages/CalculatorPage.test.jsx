@@ -5,11 +5,11 @@ import CalculatorPage from "./CalculatorPage";
 
 vi.mock("../services/api", () => ({
   fetchModelCatalogue: vi.fn(),
-  calculateCosts: vi.fn(),
+  saveReport: vi.fn(),
   parseWorkloadDescription: vi.fn(),
 }));
 
-import { calculateCosts, fetchModelCatalogue, parseWorkloadDescription } from "../services/api";
+import { fetchModelCatalogue, parseWorkloadDescription, saveReport } from "../services/api";
 
 const modelCatalogue = {
   success: true,
@@ -80,27 +80,10 @@ describe("CalculatorPage", () => {
     expect(screen.queryByLabelText("Workload description")).not.toBeInTheDocument();
   });
 
-  it("submits valid workloads and shows cost estimates", async () => {
-    calculateCosts.mockResolvedValue({
+  it("saves valid workloads and navigates to the persistent report", async () => {
+    saveReport.mockResolvedValue({
       success: true,
-      result: {
-        id: "report-test",
-        monthlyCost: 1.25,
-        totalCurrentMonthlyCost: 1.25,
-        totalOptimizedMonthlyCost: 1,
-        totalMonthlySavings: 0.25,
-        workloads: [{
-          workloadId: "workload-1",
-          provider: "OpenAI",
-          currentProvider: "OpenAI",
-          currentModel: "gpt-5.4-mini",
-          calculationStatus: "calculated",
-          currentTotalCost: 1.25,
-          finalOptimizedMonthlyCost: 1,
-          savingsPercentage: 20,
-        }],
-        assumptions: ["Test assumptions."],
-      },
+      report: { publicId: "A".repeat(32), totalMonthlySavings: 0.25 },
     });
     render(<BrowserRouter><CalculatorPage /></BrowserRouter>);
 
@@ -117,13 +100,14 @@ describe("CalculatorPage", () => {
     fireEvent.change(screen.getByLabelText(/Batch-eligible requests/), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: /calculate costs/i }));
 
-    await vi.waitFor(() => expect(calculateCosts).toHaveBeenCalledOnce());
-    expect(calculateCosts).toHaveBeenCalledWith([expect.objectContaining({
+    await vi.waitFor(() => expect(saveReport).toHaveBeenCalledOnce());
+    expect(saveReport).toHaveBeenCalledWith([expect.objectContaining({
       provider: "OpenAI",
       model: "gpt-5.4-mini",
       monthlyRequests: 1000,
       inputTokens: 800,
       outputTokens: 300,
     })]);
+    expect(window.location.pathname).toBe(`/report/${"A".repeat(32)}`);
   });
 });

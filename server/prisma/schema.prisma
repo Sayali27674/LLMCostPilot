@@ -8,12 +8,17 @@ datasource db {
 }
 
 model Report {
-  id        String     @id @default(cuid())
-  publicId  String     @unique
-  workloads Workload[]
-  lead      Lead?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id                    String     @id @default(cuid())
+  publicId              String     @unique
+  currentMonthlyCost    Decimal    @default(0) @db.Decimal(20, 8)
+  optimizedMonthlyCost Decimal    @default(0) @db.Decimal(20, 8)
+  monthlySavings       Decimal    @default(0) @db.Decimal(20, 8)
+  annualSavings        Decimal    @default(0) @db.Decimal(20, 8)
+  resultData           Json       @default("{}")
+  workloads            Workload[]
+  lead                 Lead?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
 }
 
 model Workload {
@@ -72,12 +77,15 @@ model ModelPricing {
 }
 
 model Lead {
-  id        String   @id @default(cuid())
-  reportId  String   @unique
-  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  email     String
-  company   String?
-  createdAt DateTime @default(now())
+  id                    String   @id @default(cuid())
+  reportId              String   @unique
+  report                Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  email                 String
+  company               String?
+  jobRole               String?
+  monthlySpendBand      String?
+  privacyAcknowledged   Boolean  @default(false)
+  createdAt             DateTime @default(now())
 
   @@index([email])
 }

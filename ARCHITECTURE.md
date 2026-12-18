@@ -93,6 +93,12 @@ The normalized result is sent back to the calculator. Users review and edit valu
 
 The $5 cap is a best-effort, in-memory application guard. Each outbound provider attempt, including retry attempts, reserves the configured estimated cost before sending. A server restart resets the in-memory daily total. Provider latency, delayed usage reporting, or an incorrect per-attempt estimate can affect its precision; the cap is not guaranteed by the provider.
 
-## Results dashboard data flow
+## Persisted reports and public sharing
 
-`calculateCombinedCost` remains the only cost calculation service. The calculator saves the returned result in session storage and opens `/report/:id`. The report page is presentation-only: it formats headline totals, renders Recharts visualizations, presents strategy details and top-three alternatives, and offers copy, print, edit, recalculate, and new-analysis actions. No report persistence or public hosting is implemented.
+`POST /api/reports` validates workload input and calls the existing `calculateCombinedCost` service on the server. It persists the financial totals and a calculation snapshot through Prisma, then returns a random public ID. Client-submitted financial results are not trusted. The deterministic cost engine is unchanged.
+
+`GET /api/reports/:publicId` selects only the report fields needed for public display. `serializePublicReport` is an explicit allowlist: database IDs and all lead/contact data are excluded. `/report/:publicId` returns crawler-readable HTML with canonical, Open Graph, and Twitter metadata; the React report dashboard loads its data from the public endpoint. The generated Open Graph SVG uses savings totals only.
+
+The report page provides a copyable public link and an optional lead form. Lead writes require explicit privacy acknowledgment, are rate-limited per IP, and are limited to one lead per report. Leads are stored separately and never added to public report serialization. The transactional email adapter is optional, server-only, and reports `sent`, `failed`, `not_configured`, `mocked`, or `test_skipped` without disclosing provider response bodies. Saving a lead does not depend on successful email delivery.
+
+The schema migration adds fields to the existing `Report` and `Lead` tables. It does not reset or replace database contents. Apply pending migrations only against the intended database after reviewing them and confirming a backup.

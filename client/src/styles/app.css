@@ -188,6 +188,13 @@ button, input, select { font: inherit; }
 .warning-card { margin-top: 14px; }
 .warning-card p { color: var(--muted); }
 .report-footer { display: flex; justify-content: space-between; margin-top: 18px; }
+.copy-feedback { margin: -10px 0 16px; color: var(--teal); font-weight: 700; }
+.lead-capture { margin-top: 18px; }
+.lead-capture > p { color: var(--muted); }
+.lead-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 16px; }
+.lead-form .field input, .lead-form .field select { width: 100%; height: 44px; border: 1px solid #d7e0e3; border-radius: 8px; background: #fff; padding: 0 12px; color: var(--navy); }
+.privacy-acknowledgement { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 9px; color: var(--muted); font-size: 13px; }
+.lead-actions { grid-column: 1 / -1; display: flex; gap: 10px; }
 .spinner { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -236,6 +243,8 @@ button, input, select { font: inherit; }
   .workload-details { grid-template-columns: 1fr 1fr; }
   .strategy-details div { grid-template-columns: 1fr; }
   .report-footer { flex-direction: column; gap: 10px; }
+  .lead-form { grid-template-columns: 1fr; }
+  .lead-actions { flex-direction: column; }
 }
 
 @media print {

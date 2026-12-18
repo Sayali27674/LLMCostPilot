@@ -29,8 +29,11 @@
 | `server/tests/workloadIntakeService.test.js` | provider status classification | Temporary 429 retry, quota, invalid key, model access, timeout, and connection reset |
 | `server/tests/catalogueAndWorkloads.test.js` | Catalogue/workload tests | Catalogue, provider lookup, and workload validation |
 | `server/tests/health.test.js` | Health test | API health response |
-| `client/src/pages/CalculatorPage.test.jsx` | Calculator tests | Calculator interactions and cost API submission |
-| `client/src/pages/ReportPage.test.jsx` | dashboard headline tests | Headline figures and savings messaging |
+| `server/tests/reportsAndLeads.test.js` | Report persistence tests | Server-side recalculation, validation, unique public IDs, sanitized retrieval, 404, crawler metadata, and safe OG image |
+| `server/tests/reportsAndLeads.test.js` | Lead API tests | Validation, privacy acknowledgment, one-per-report behavior, rate limit, and lead persistence despite email failure |
+| `server/tests/emailService.test.js` | Email adapter tests | Test mode does not send, missing configuration, and provider failure without leaking response data |
+| `client/src/pages/CalculatorPage.test.jsx` | Calculator tests | Calculator interactions, report persistence, and report navigation |
+| `client/src/pages/ReportPage.test.jsx` | report dashboard tests | Headline figures, workload comparison, unavailable pricing, share link, lead submission, and manual skip |
 | `client/src/pages/ReportPage.test.jsx` | workload comparison tests | Breakdown and top model options |
 | `client/src/pages/ReportPage.test.jsx` | unavailable pricing test | Missing-pricing presentation |
 

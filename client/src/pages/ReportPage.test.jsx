@@ -1,7 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ReportPage from "./ReportPage";
+
+vi.mock("../services/api", () => ({
+  fetchReport: vi.fn(),
+  submitLead: vi.fn(),
+}));
+
+import { fetchReport, submitLead } from "../services/api";
 
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -19,6 +26,7 @@ vi.mock("recharts", () => ({
 
 const baseResult = {
   id: "report-1",
+  publicId: "A".repeat(32),
   totalCurrentMonthlyCost: 100,
   totalOptimizedMonthlyCost: 30,
   totalMonthlySavings: 70,
@@ -65,7 +73,7 @@ const baseResult = {
 };
 
 function renderReport(result = baseResult) {
-  sessionStorage.setItem("llm-cost-optimizer-result", JSON.stringify(result));
+  fetchReport.mockResolvedValue({ report: result });
   render(
     <MemoryRouter initialEntries={["/report/report-1"]}>
       <Routes>
@@ -78,22 +86,25 @@ function renderReport(result = baseResult) {
 describe("ReportPage", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    vi.clearAllMocks();
+    fetchReport.mockResolvedValue({ report: baseResult });
+    submitLead.mockResolvedValue({ success: true, email: { status: "test_skipped", sent: false } });
   });
 
-  it("shows correct headline figures", () => {
+  it("shows correct headline figures", async () => {
     renderReport();
-    expect(screen.getAllByText("$100.00").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("$30.00").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("$840.00").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("$100.00")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("$30.00")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("$840.00")).length).toBeGreaterThan(0);
   });
 
-  it("shows workload breakdown and top-three model comparison", () => {
+  it("shows workload breakdown and top-three model comparison", async () => {
     renderReport();
-    expect(screen.getByText(/OpenAI \/ gpt-5.4/)).toBeInTheDocument();
-    expect(screen.getByText("GPT-5.4 mini")).toBeInTheDocument();
+    expect(await screen.findByText(/OpenAI \/ gpt-5.4/)).toBeInTheDocument();
+    expect(await screen.findByText("GPT-5.4 mini")).toBeInTheDocument();
   });
 
-  it("shows unavailable pricing explicitly", () => {
+  it("shows unavailable pricing explicitly", async () => {
     renderReport({
       ...baseResult,
       workloadsWithUnavailablePricing: [{ workloadId: "workload-1", missingFields: ["inputPricePerMillion"] }],
@@ -104,24 +115,86 @@ describe("ReportPage", () => {
         finalOptimizedMonthlyCost: null,
       }],
     });
-    expect(screen.getByText(/Public per-token pricing is unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Public per-token pricing is unavailable/i)).toBeInTheDocument();
   });
 
-  it("shows low-savings messaging honestly", () => {
+  it("shows low-savings messaging honestly", async () => {
     renderReport({
       ...baseResult,
       totalMonthlySavings: 20,
       overallSavingsPercentage: 20,
     });
-    expect(screen.getByText(/setup appears relatively efficient/i)).toBeInTheDocument();
+    expect(await screen.findByText(/setup appears relatively efficient/i)).toBeInTheDocument();
   });
 
-  it("shows high-savings messaging", () => {
+  it("shows high-savings messaging", async () => {
     renderReport({
       ...baseResult,
       totalMonthlySavings: 1200,
       overallSavingsPercentage: 80,
     });
-    expect(screen.getByText(/committed-use capacity and routing gateways/i)).toBeInTheDocument();
+    expect(await screen.findByText(/committed-use capacity and routing gateways/i)).toBeInTheDocument();
+  });
+
+  it("shows a friendly 404 for a missing public report", async () => {
+    fetchReport.mockRejectedValue({ response: { status: 404 } });
+    render(
+      <MemoryRouter initialEntries={["/report/unknown"]}>
+        <Routes><Route path="/report/:id" element={<ReportPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Report not found")).toBeInTheDocument();
+  });
+
+  it("validates and submits the optional lead form", async () => {
+    submitLead.mockResolvedValue({ success: true, email: { status: "accepted", sent: true } });
+    renderReport();
+    const email = await screen.findByLabelText("Email address");
+    email.focus();
+    expect(email).toBeRequired();
+    fireEvent.change(email, { target: { value: "reader@example.com" } });
+    fireEvent.click(screen.getByLabelText(/I understand my email/i));
+    fireEvent.click(screen.getByRole("button", { name: /email me the report/i }));
+    expect(await screen.findByText(/Resend accepted the email request/i)).toBeInTheDocument();
+    expect(screen.queryByText("Your report link has been emailed.")).not.toBeInTheDocument();
+    expect(submitLead).toHaveBeenCalledWith(expect.objectContaining({
+      publicId: baseResult.publicId,
+      email: "reader@example.com",
+      privacyAcknowledged: true,
+    }));
+  });
+
+  it("explains mock and test delivery statuses accurately", async () => {
+    renderReport();
+    fireEvent.change(await screen.findByLabelText("Email address"), { target: { value: "reader@example.com" } });
+    fireEvent.click(screen.getByLabelText(/I understand my email/i));
+    fireEvent.click(screen.getByRole("button", { name: /email me the report/i }));
+    expect(await screen.findByText(/Test mode intentionally skipped sending email/i)).toBeInTheDocument();
+  });
+
+  it("shows lead submission failures without hiding the report", async () => {
+    submitLead.mockRejectedValue({ response: { data: { message: "Could not save your request." } } });
+    renderReport();
+    fireEvent.change(await screen.findByLabelText("Email address"), { target: { value: "reader@example.com" } });
+    fireEvent.click(screen.getByLabelText(/I understand my email/i));
+    fireEvent.click(screen.getByRole("button", { name: /email me the report/i }));
+    expect(await screen.findByText("Could not save your request.")).toBeInTheDocument();
+    expect(screen.getByText("LLM cost analysis")).toBeInTheDocument();
+  });
+
+  it("allows skipping lead capture", async () => {
+    renderReport();
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    expect(screen.getByText(/No email requested/i)).toBeInTheDocument();
+    expect(submitLead).not.toHaveBeenCalled();
+  });
+
+  it("copies the public report URL", async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    renderReport();
+    fireEvent.click(await screen.findByRole("button", { name: /copy report link/i }));
+    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    expect(await screen.findByText(/Shareable report link copied/i)).toBeInTheDocument();
   });
 });

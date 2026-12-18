@@ -25,6 +25,21 @@ export async function calculateCosts(workloads) {
   return response.data;
 }
 
+export async function saveReport(workloads) {
+  const response = await api.post("/reports", { workloads });
+  return response.data;
+}
+
+export async function fetchReport(publicId) {
+  const response = await api.get(`/reports/${encodeURIComponent(publicId)}`);
+  return response.data;
+}
+
+export async function submitLead(lead) {
+  const response = await api.post("/leads", lead);
+  return response.data;
+}
+
 export async function parseWorkloadDescription(description) {
   const response = await api.post("/intake/parse", { description });
   return response.data;
