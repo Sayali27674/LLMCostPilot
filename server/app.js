@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import helmet from "helmet";
 import healthRoutes from "./routes/healthRoutes.js";
 import modelsRoutes from "./routes/modelsRoutes.js";
 import workloadsRoutes from "./routes/workloadsRoutes.js";
@@ -22,6 +23,10 @@ import { errorHandler } from "./middleware/errorHandler.js";
 dotenv.config();
 
 const app = express();
+
+app.use(helmet({
+  contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false,
+}));
 
 const allowedOrigins = (process.env.CORS_ORIGIN
   || "http://localhost:5173,http://127.0.0.1:5173")

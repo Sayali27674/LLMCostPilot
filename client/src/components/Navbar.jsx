@@ -2,7 +2,7 @@ import { Link, NavLink } from "react-router-dom";
 
 export default function Navbar() {
   return (
-    <nav className="navbar">
+    <nav className="navbar" aria-label="Primary">
       <Link className="brand" to="/" aria-label="Meterline home">
         <span className="brand-mark">M</span>
         <span>METERLINE</span>

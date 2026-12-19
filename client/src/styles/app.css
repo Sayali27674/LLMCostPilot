@@ -16,6 +16,7 @@ html { scroll-behavior: smooth; }
 body { margin: 0; min-width: 320px; background: #ffffff; }
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; }
+:focus-visible { outline: 3px solid #087f77; outline-offset: 3px; }
 
 .navbar {
   height: 76px; max-width: 1180px; margin: 0 auto; padding: 0 24px;
@@ -216,8 +217,10 @@ button, input, select { font: inherit; }
   .model-cards { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .navbar { height: auto; min-height: 70px; }
-  .nav-links a:not(.nav-cta) { display: none; }
+  .navbar { height: auto; min-height: 84px; padding: 12px 20px; flex-direction: column; justify-content: center; gap: 10px; }
+  .nav-links { width: 100%; justify-content: space-between; gap: 6px; font-size: 12px; }
+  .nav-links a { min-height: 44px; padding: 0 6px; display: inline-flex; align-items: center; }
+  .nav-links .nav-cta { min-height: 44px; padding: 0 10px; }
   .hero { padding: 42px 20px 60px; gap: 45px; }
   .hero h1 { font-size: 48px; }
   .hero-actions { flex-direction: column; }
@@ -252,4 +255,9 @@ button, input, select { font: inherit; }
   .calculator-page { max-width: none; padding: 20px; }
   .dashboard-card, .workload-result, .headline-metrics article { break-inside: avoid; }
   body { background: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

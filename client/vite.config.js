@@ -6,8 +6,18 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:4000",
-      "/report": "http://127.0.0.1:4000",
+      "/api": {
+        target: "http://127.0.0.1:4000",
+        changeOrigin: false,
+        timeout: 30000,
+        proxyTimeout: 30000,
+      },
+      "/report": {
+        target: "http://127.0.0.1:4000",
+        changeOrigin: false,
+        timeout: 30000,
+        proxyTimeout: 30000,
+      },
     },
   },
   test: {

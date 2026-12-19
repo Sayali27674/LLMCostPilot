@@ -89,3 +89,32 @@ model Lead {
 
   @@index([email])
 }
+
+model IntakeBudgetDaily {
+  utcDate     DateTime                 @id @db.Date
+  reservedUsd Decimal                  @default(0) @db.Decimal(20, 8)
+  spentUsd    Decimal                  @default(0) @db.Decimal(20, 8)
+  updatedAt   DateTime                 @updatedAt
+  reservations IntakeBudgetReservation[]
+}
+
+model IntakeBudgetReservation {
+  id                  String           @id @db.Uuid
+  utcDate             DateTime         @db.Date
+  provider            String
+  model               String
+  reservedUsd         Decimal          @db.Decimal(20, 8)
+  maxInputTokens      Int
+  maxCompletionTokens Int
+  actualUsd           Decimal?         @db.Decimal(20, 8)
+  overageUsd          Decimal          @default(0) @db.Decimal(20, 8)
+  promptTokens        BigInt?
+  completionTokens    BigInt?
+  tokenLimitExceeded  Boolean          @default(false)
+  status              String           @default("RESERVED")
+  createdAt           DateTime         @default(now())
+  settledAt           DateTime?
+  dailyBudget         IntakeBudgetDaily @relation(fields: [utcDate], references: [utcDate], onDelete: Restrict)
+
+  @@index([utcDate, status])
+}

@@ -28,8 +28,8 @@ router.post("/", async (request, response) => {
       report,
       reportUrl: `${(process.env.APP_BASE_URL || "http://localhost:5173").replace(/\/+$/, "")}/report/${report.publicId}`,
     });
-  } catch {
-    console.error("Report persistence failed.");
+5656  } catch (error) {
+    console.error("Report persistence failed:", error?.code || error?.message || error);
     return response.status(503).json({
       success: false,
       code: "REPORT_STORAGE_UNAVAILABLE",

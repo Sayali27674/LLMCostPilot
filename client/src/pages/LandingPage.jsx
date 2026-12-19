@@ -19,7 +19,7 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="hero-panel" aria-label="Example cost overview">
-            <div className="panel-heading"><span>Monthly LLM spend</span><span className="status-dot">Live analysis</span></div>
+            <div className="panel-heading"><span>Example monthly LLM spend</span><span className="status-dot">Illustrative</span></div>
             <div className="metric">$18,420</div>
             <div className="saving-row"><span>Potential savings</span><strong>$6,810 / month</strong></div>
             <div className="chart-bars">

@@ -24,26 +24,26 @@ router.post("/validate", (request, response) => {
     message: "All workload entries are valid.",
     workloads: result.data.workloads,
   });
+});
 
-  router.post("/estimate", (request, response) => {
-    const result = workloadsRequestSchema.safeParse(request.body);
+router.post("/estimate", (request, response) => {
+  const result = workloadsRequestSchema.safeParse(request.body);
 
-    if (!result.success) {
-      return response.status(400).json({
-        success: false,
-        message: "Please correct the workload fields listed below.",
-        errors: result.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
-    }
-
-    response.json({
-      success: true,
-      message: "Workload cost estimates generated.",
-      estimate: calculateCombinedCost(result.data.workloads),
+  if (!result.success) {
+    return response.status(400).json({
+      success: false,
+      message: "Please correct the workload fields listed below.",
+      errors: result.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
     });
+  }
+
+  return response.json({
+    success: true,
+    message: "Workload cost estimates generated.",
+    estimate: calculateCombinedCost(result.data.workloads),
   });
 });
 

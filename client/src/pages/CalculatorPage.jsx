@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { cloneElement, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, RotateCcw, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
 import Navbar from "../components/Navbar";
@@ -311,43 +311,43 @@ export default function CalculatorPage() {
                 <button className="remove-button" type="button" onClick={() => removeWorkload(item.id)}><Trash2 size={16} /> Remove</button>
               </div>
               <div className="form-grid">
-                <Field label="Current provider" source={item.fieldSources?.provider} error={errors[`${item.id}-provider`]}>
+                <Field id={item.id} label="Current provider" source={item.fieldSources?.provider} error={errors[`${item.id}-provider`]}>
                   <select aria-label="Current provider" value={item.provider} onChange={(event) => updateWorkload(item.id, "provider", event.target.value)}>
                     <option value="">Select provider</option>
                     {providers.map((provider) => <option key={provider}>{provider}</option>)}
                   </select>
                 </Field>
-                <Field label="Current model" source={item.fieldSources?.model} error={errors[`${item.id}-model`]}>
+                <Field id={item.id} label="Current model" source={item.fieldSources?.model} error={errors[`${item.id}-model`]}>
                   <select aria-label="Current model" value={item.model} onChange={(event) => updateWorkload(item.id, "model", event.target.value)}>
                     <option value="">Select model</option>
                     {modelsForProvider(item.provider).map((model) => <option key={model.modelId} value={model.modelId}>{model.displayName}{model.inputPricePerMillion === null ? " (pricing unavailable)" : ""}</option>)}
                   </select>
                 </Field>
-                <Field label="Monthly requests" source={item.fieldSources?.monthlyRequests} error={errors[`${item.id}-monthlyRequests`]}>
+                <Field id={item.id} label="Monthly requests" source={item.fieldSources?.monthlyRequests} error={errors[`${item.id}-monthlyRequests`]}>
                   <input aria-label="Monthly requests" type="number" min="1" value={item.monthlyRequests} onChange={(event) => updateWorkload(item.id, "monthlyRequests", event.target.value)} placeholder="100000" />
                 </Field>
-                <Field label="Average input tokens" source={item.fieldSources?.inputTokens} error={errors[`${item.id}-inputTokens`]}>
+                <Field id={item.id} label="Average input tokens" source={item.fieldSources?.inputTokens} error={errors[`${item.id}-inputTokens`]}>
                   <input aria-label="Average input tokens" type="number" min="1" value={item.inputTokens} onChange={(event) => updateWorkload(item.id, "inputTokens", event.target.value)} placeholder="800" />
                 </Field>
-                <Field label="Average output tokens" source={item.fieldSources?.outputTokens} error={errors[`${item.id}-outputTokens`]}>
+                <Field id={item.id} label="Average output tokens" source={item.fieldSources?.outputTokens} error={errors[`${item.id}-outputTokens`]}>
                   <input aria-label="Average output tokens" type="number" min="1" value={item.outputTokens} onChange={(event) => updateWorkload(item.id, "outputTokens", event.target.value)} placeholder="300" />
                 </Field>
-                <Field label="Task type" source={item.fieldSources?.taskType} error={errors[`${item.id}-taskType`]}>
+                <Field id={item.id} label="Task type" source={item.fieldSources?.taskType} error={errors[`${item.id}-taskType`]}>
                   <select aria-label="Task type" value={item.taskType} onChange={(event) => updateWorkload(item.id, "taskType", event.target.value)}>
                     <option value="">Select task</option>
                     {TASK_TYPES.map((task) => <option key={task}>{task}</option>)}
                   </select>
                 </Field>
-                <Field label="Quality requirement" source={item.fieldSources?.quality} error={errors[`${item.id}-quality`]}>
+                <Field id={item.id} label="Quality requirement" source={item.fieldSources?.quality} error={errors[`${item.id}-quality`]}>
                   <select aria-label="Quality requirement" value={item.quality} onChange={(event) => updateWorkload(item.id, "quality", event.target.value)}>
                     <option value="">Select requirement</option>
                     {QUALITY_OPTIONS.map((quality) => <option key={quality}>{quality}</option>)}
                   </select>
                 </Field>
-                <Field label="Repeated input prefix" source={item.fieldSources?.repeatedPrefixPercentage} error={errors[`${item.id}-repeatedPrefixPercentage`]} suffix="%">
+                <Field id={item.id} label="Repeated input prefix" source={item.fieldSources?.repeatedPrefixPercentage} error={errors[`${item.id}-repeatedPrefixPercentage`]} suffix="%">
                   <input aria-label="Repeated input prefix" type="number" min="0" max="100" value={item.repeatedPrefixPercentage} onChange={(event) => updateWorkload(item.id, "repeatedPrefixPercentage", event.target.value)} placeholder="25" />
                 </Field>
-                <Field label="Batch-eligible requests" source={item.fieldSources?.batchPercentage} error={errors[`${item.id}-batchPercentage`]} suffix="%">
+                <Field id={item.id} label="Batch-eligible requests" source={item.fieldSources?.batchPercentage} error={errors[`${item.id}-batchPercentage`]} suffix="%">
                   <input aria-label="Batch-eligible requests" type="number" min="0" max="100" value={item.batchPercentage} onChange={(event) => updateWorkload(item.id, "batchPercentage", event.target.value)} placeholder="20" />
                 </Field>
               </div>
@@ -365,15 +365,22 @@ export default function CalculatorPage() {
   );
 }
 
-function Field({ label, source, error, suffix, children }) {
+function Field({ id, label, source, error, suffix, children }) {
+  const fieldId = `${id}-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const describedControl = cloneElement(children, {
+    id: fieldId,
+    "aria-describedby": error ? `${fieldId}-error` : undefined,
+    "aria-invalid": error ? "true" : undefined,
+  });
+
   return (
-    <label className="field">
-      <span>{label}{source && source !== "user-provided" && <small aria-hidden="true" className={`source-tag ${source}`}>{source === "explicit" ? "User provided" : source === "inferred" ? "AI inferred" : "Missing"}</small>}</span>
+    <div className="field">
+      <label htmlFor={fieldId}>{label}{source && source !== "user-provided" && <small aria-hidden="true" className={`source-tag ${source}`}>{source === "explicit" ? "User provided" : source === "inferred" ? "AI inferred" : "Missing"}</small>}</label>
       <div className={suffix ? "input-with-suffix" : ""}>
-        {children}
+        {describedControl}
         {suffix && <span className="suffix" aria-hidden="true">{suffix}</span>}
       </div>
-      {error && <small className="field-error">{error}</small>}
-    </label>
+      {error && <small id={`${fieldId}-error`} className="field-error" role="alert">{error}</small>}
+    </div>
   );
 }

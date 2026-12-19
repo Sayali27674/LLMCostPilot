@@ -49,6 +49,38 @@ describe("model catalogue API", () => {
   });
 });
 
+describe("POST /api/workloads/estimate", () => {
+  it("is registered before any validation request and returns deterministic estimates", async () => {
+    const response = await request(app)
+      .post("/api/workloads/estimate")
+      .send({ workloads: [validWorkload] });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.estimate.currency).toBe("USD");
+    expect(response.body.estimate.monthlyCost).toBeGreaterThan(0);
+    expect(response.body.estimate.workloads).toHaveLength(1);
+    expect(response.body.estimate.workloads[0].batchDiscountApplied).toBe(false);
+    expect(response.body.estimate.workloads[0].alternatives.length).toBeGreaterThan(0);
+  });
+
+  it("marks a model as unavailable when public per-token pricing is missing", async () => {
+    const response = await request(app)
+      .post("/api/workloads/estimate")
+      .send({
+        workloads: [{
+          ...validWorkload,
+          provider: "Groq",
+          model: "llama-3.3-70b-versatile",
+        }],
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.estimate.workloads[0].pricingUnavailable).toBe(true);
+    expect(response.body.estimate.workloads[0].current).toBeNull();
+  });
+});
+
 describe("POST /api/workloads/validate", () => {
   it("accepts a valid workload", async () => {
     const response = await request(app)
@@ -58,38 +90,6 @@ describe("POST /api/workloads/validate", () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.workloads).toEqual([validWorkload]);
-  });
-
-  describe("POST /api/workloads/estimate", () => {
-    it("returns deterministic current and alternative monthly costs", async () => {
-      const response = await request(app)
-        .post("/api/workloads/estimate")
-        .send({ workloads: [validWorkload] });
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.estimate.currency).toBe("USD");
-      expect(response.body.estimate.monthlyCost).toBeGreaterThan(0);
-      expect(response.body.estimate.workloads).toHaveLength(1);
-      expect(response.body.estimate.workloads[0].batchDiscountApplied).toBe(false);
-      expect(response.body.estimate.workloads[0].alternatives.length).toBeGreaterThan(0);
-    });
-
-    it("marks a model as unavailable when public per-token pricing is missing", async () => {
-      const response = await request(app)
-        .post("/api/workloads/estimate")
-        .send({
-          workloads: [{
-            ...validWorkload,
-            provider: "Groq",
-            model: "llama-3.3-70b-versatile",
-          }],
-        });
-
-      expect(response.status).toBe(200);
-      expect(response.body.estimate.workloads[0].pricingUnavailable).toBe(true);
-      expect(response.body.estimate.workloads[0].current).toBeNull();
-    });
   });
 
   it("reports missing required fields", async () => {

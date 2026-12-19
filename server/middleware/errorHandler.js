@@ -8,8 +8,10 @@ export function errorHandler(error, request, response, next) {
     success: false,
     message: status === 413
       ? "Request body is too large."
+      : status === 400
+        ? "Invalid request body."
       : status >= 500
         ? "Internal server error"
-        : error.message,
+        : "Request could not be processed.",
   });
 }

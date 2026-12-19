@@ -29,6 +29,7 @@ The server recalculates workloads with the existing deterministic cost engine be
 - Node.js 22, Express, Zod
 - PostgreSQL, Prisma ORM
 - Vitest, React Testing Library, Supertest
+- Helmet for backend HTTP security headers
 
 ## Project structure
 
@@ -50,8 +51,19 @@ LLM_Cost_optimizer/
 │   ├── validators/
 │   ├── app.js
 │   └── server.js
+├── .github/workflows/ci.yml
+├── ARCHITECTURE.md
+├── BUILD_LOG.md
+├── CUSTOMER_CONVERSATIONS.md
+├── GTM.md
+├── LANDING_COPY.md
 ├── MODEL_TIERS.md
-└── PRICING_SOURCES.md
+├── METRICS.md
+├── PROMPTS.md
+├── PRICING_SOURCES.md
+├── RETRO.md
+├── TESTS.md
+└── UNIT_ECONOMICS.md
 ```
 
 ## Install
@@ -79,14 +91,18 @@ Copy-Item server\.env.example server\.env
 AI intake uses server-only environment variables:
 
 ```dotenv
+LLM_INTAKE_PROVIDER=groq
 LLM_INTAKE_API_KEY=
-LLM_INTAKE_API_URL=https://api.openai.com/v1/chat/completions
-LLM_INTAKE_MODEL=gpt-4.1-mini
+LLM_INTAKE_BASE_URL=https://api.groq.com/openai/v1
+LLM_INTAKE_MODEL=openai/gpt-oss-120b
 LLM_INTAKE_TIMEOUT_MS=15000
-LLM_INTAKE_ESTIMATED_COST_PER_REQUEST_USD=0.01
 ```
 
-The API key must never use a `VITE_` prefix. Without the key or when the provider fails, the calculator remains available with manual entry. The daily cap uses operator-configured estimated call cost and is not a provider-guaranteed usage total.
+Create a Groq API key in the Groq console and set it as `LLM_INTAKE_API_KEY` on the backend only. Never use a `VITE_` prefix. Groq's OpenAI-compatible Chat Completions endpoint is `https://api.groq.com/openai/v1/chat/completions`; the default model is Groq-hosted `openai/gpt-oss-120b`. The service requests strict JSON-schema output, validates it again with Zod, and keeps the user's review/confirmation and manual-entry fallback. See [PROMPTS.md](./PROMPTS.md) for the extraction contract.
+
+The backend reserves a per-request maximum from Groq's published token rates in a PostgreSQL UTC-day budget ledger before each provider attempt. Successful responses with Groq `usage.prompt_tokens` and `usage.completion_tokens` settle the reservation to actual published-rate cost; failed, timed-out, and rate-limited attempts retain the reservation conservatively. Ledger failures and exhausted budgets disable AI intake but leave manual entry available. The ledger migration is additive and must be applied with `npx prisma migrate deploy` before enabling AI intake against a database; it has not been applied by this integration change. This is an application-side budget guard, not a claim that Groq enforces a provider-side $5 cap. Check Groq's current account billing/limits independently.
+
+To switch providers later, add a provider-specific endpoint/model/rate entry and structured-output compatibility test in the server service and budget layer. Keep the provider key server-side and retain the same schema validation and reservation-before-call requirement. The legacy `LLM_INTAKE_API_URL` setting is no longer used.
 
 For a deployed frontend that does not share the API origin, optionally create `client\.env.local`:
 
@@ -200,18 +216,28 @@ Compatibility estimate endpoint backed by the complete deterministic cost engine
 ```powershell
 cd client
 $env:NODE_OPTIONS="--max-old-space-size=4096"
+npm run lint
 npm test
 npm run build
+npm audit
+npm audit --omit=dev
 
 cd ..\server
 npm test
+npm audit
+npm audit --omit=dev
+npx prisma validate
+npx prisma generate
+npx prisma migrate status
 ```
+
+Current local verification: backend **106 tests passed**; frontend **17 tests passed**; frontend lint/build passed; both audits in both packages reported **0 vulnerabilities**. Prisma validation and client generation passed. The read-only migration status reports the original three migrations applied and the new Groq budget-ledger migration pending; the pending migration must be reviewed and applied to the intended database before AI intake can run. No migration is applied automatically.
 
 ## PostgreSQL and Prisma
 
-The additive `persistent_reports_and_leads` migration extends the existing `Report` and `Lead` models. It adds fields only; it does not reset or replace database contents. The migration has not been applied in the current environment because the configured PostgreSQL host was unreachable.
+The existing `persistent_reports_and_leads` migration extends the `Report` and `Lead` models. On 2026-12-18, `npx prisma migrate status` reported the configured database schema as up to date, with the original three migrations applied. This Groq integration adds a fourth additive migration for the daily intake budget and reservation ledger; it has not been applied, and the original migrations and data were not changed. AI intake intentionally fails closed to manual entry until the new ledger migration is applied and reachable.
 
-After adding a valid PostgreSQL URL to `server/.env`, run:
+After reviewing the pending migration and confirming the intended PostgreSQL target, run:
 
 ```powershell
 cd server
@@ -220,7 +246,31 @@ npx prisma generate
 npx prisma migrate deploy
 ```
 
-Review the pending migration and confirm a backup/target database before applying it. `Workload` references its provider/model catalogue entry and report; `Lead` references its report. Persisted reports use a JSON snapshot of the deterministic calculation and do not modify the pricing catalogue.
+Before applying any future migration, verify `DATABASE_URL`, review the migration SQL, and confirm the target database and backup. `Workload` references its provider/model catalogue entry and report; `Lead` references its report. Persisted reports use a JSON snapshot of the deterministic calculation and do not modify the pricing catalogue.
+
+## Deployment
+
+The repository has not been deployed to a public hosting provider; no live application or health URL is claimed. A production setup needs a frontend host that serves the React SPA and routes `/app/report/:id` with SPA fallback, and a backend host that serves `/api/*` and crawler-facing `/report/:publicId`. Configure the server-only variables above, use a managed PostgreSQL URL, and run `npx prisma migrate deploy` only against the verified target database. Then verify `/api/health`, report creation/retrieval, lead capture in mock mode, refresh/deep links, CORS, and social metadata. Do not expose AI, email, or database secrets as Vite variables.
+
+## Security and performance validation
+
+Express applies Helmet security headers, JSON bodies are limited to 32 KB, and CORS is restricted to configured origins. Public report serialization is allowlisted; lead details are stored separately. See [ARCHITECTURE.md](./ARCHITECTURE.md) for security boundaries.
+
+The production bundle is code-split by route and the report charts are lazy-loaded. In the local 2026-12-18 Vite build, the root entry chunk is 263.61 kB (84.06 kB gzip); opening the home route adds its 6.01 kB page chunk and 1.39 kB shared navigation chunk. The deferred chart chunk is 470.40 kB (134.12 kB gzip), below Vite's 500 kB chunk warning threshold. The complete JS chunk set is approximately 830.72 kB (253.05 kB gzip), compared with the prior single entry of 830.39 kB (251.35 kB gzip). Code splitting reduces initial route transfer, not total code. These are local Vite outputs, not Lighthouse or deployed measurements.
+
+## Assignment documents and demo
+
+The project documents include [ARCHITECTURE.md](./ARCHITECTURE.md), [BUILD_LOG.md](./BUILD_LOG.md), [RETRO.md](./RETRO.md), [TESTS.md](./TESTS.md), [PRICING_SOURCES.md](./PRICING_SOURCES.md), [MODEL_TIERS.md](./MODEL_TIERS.md), [PROMPTS.md](./PROMPTS.md), [GTM.md](./GTM.md), [UNIT_ECONOMICS.md](./UNIT_ECONOMICS.md), [CUSTOMER_CONVERSATIONS.md](./CUSTOMER_CONVERSATIONS.md), [LANDING_COPY.md](./LANDING_COPY.md), and [METRICS.md](./METRICS.md). Customer conversations are explicitly marked pending; no customer quotes are invented.
+
+### Backend dependency audit (2026-12-18)
+
+The original audit reported four high-severity vulnerable package records: `deepmerge-ts@7.1.5`, `effect@3.18.4`, `@prisma/config@6.19.1`, and `prisma@6.19.1`. These represent three distinct advisories: GHSA-ggr8-5vv4-36mx (recursive-merge stack exhaustion), GHSA-38f7-945m-qr2g (Effect async context contamination), and GHSA-7589-6fvf-x4pw (Effect template-literal ReDoS). The Prisma config and CLI records inherit advisories from their dependencies; they are not two additional unique GHSA IDs.
+
+Updated `prisma` and `@prisma/client` to 6.19.3, retaining Prisma 6 and Node.js 22, and pinned Prisma config's transitive `effect` to patched 3.22.1. A narrowly scoped `overrides.@prisma/config.deepmerge-ts=8.0.0` now replaces Prisma config's vulnerable `deepmerge-ts@7.1.5`; Prisma 7 was not installed. Both `npm audit` and `npm audit --omit=dev` now report **0 vulnerabilities**.
+
+The override was tested in an isolated Prisma 6.19.3 environment: install/audit, Prisma validation and client generation, read-only migration status, all 87 backend tests, app startup, and health/estimate requests passed. The primary checkout also passed all 17 frontend tests, frontend lint, and production build. Prisma does not officially declare compatibility with deepmerge-ts 8.0.0; this is a tested override, not a vendor support guarantee. See [TESTS.md](./TESTS.md) for exact evidence and residual compatibility risks. No migrations or database contents were changed.
+
+For a local demo, run the API and Vite commands above, open the Vite URL, try the manual calculator and add/remove controls, then inspect a report only when using an approved database. AI intake remains optional and may make a provider request, so automated tests and safe demos should use manual entry or mocks. The repository currently has no deployed URL or checked-in application screenshots.
 
 ## Pricing and model classification
 
