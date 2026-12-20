@@ -1,24 +1,19 @@
--- Add missing columns to IntakeBudgetReservation table
--- These columns were defined in the initial schema but not created in the database
--- Table is currently empty, so we can add NOT NULL columns with appropriate defaults
+-- NO-OP MIGRATION: Budget columns already created in migration 20261219133000_groq_intake_budget
+--
+-- CONTEXT:
+-- Migration 20261219133000_groq_intake_budget (2026-12-19) created the IntakeBudgetReservation table
+-- with all required columns:
+--   - maxInputTokens (INTEGER NOT NULL)
+--   - maxCompletionTokens (INTEGER NOT NULL)
+--   - overageUsd (DECIMAL(20, 8) NOT NULL DEFAULT 0)
+--   - tokenLimitExceeded (BOOLEAN NOT NULL DEFAULT FALSE)
+--
+-- This migration was initially created to add "missing" columns, but inspection confirmed:
+-- 1. All four columns already exist (created by migration 20261219133000)
+-- 2. All constraints already exist (created by migration 20261219133000)
+-- 3. The schema.prisma is accurate and matches the database state
+--
+-- This migration is marked as a no-op for audit and deployment continuity.
+-- No database modifications are needed or performed.
 
-ALTER TABLE "IntakeBudgetReservation" 
-ADD COLUMN "maxInputTokens" INTEGER NOT NULL DEFAULT 2000;
-
-ALTER TABLE "IntakeBudgetReservation" 
-ADD COLUMN "maxCompletionTokens" INTEGER NOT NULL DEFAULT 2000;
-
-ALTER TABLE "IntakeBudgetReservation" 
-ADD COLUMN "overageUsd" DECIMAL(20, 8) NOT NULL DEFAULT 0;
-
-ALTER TABLE "IntakeBudgetReservation" 
-ADD COLUMN "tokenLimitExceeded" BOOLEAN NOT NULL DEFAULT FALSE;
-
--- Add constraints for the new columns to match original schema
-ALTER TABLE "IntakeBudgetReservation"
-ADD CONSTRAINT "IntakeBudgetReservation_token_limits_check"
-CHECK ("maxInputTokens" > 0 AND "maxCompletionTokens" > 0);
-
-ALTER TABLE "IntakeBudgetReservation"
-ADD CONSTRAINT "IntakeBudgetReservation_overageUsd_nonnegative_check"
-CHECK ("overageUsd" >= 0);
+SELECT 1;
