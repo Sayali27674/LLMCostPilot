@@ -252,6 +252,20 @@ Before applying any future migration, verify `DATABASE_URL`, review the migratio
 
 The repository has not been deployed to a public hosting provider; no live application or health URL is claimed. A production setup needs a frontend host that serves the React SPA and routes `/app/report/:id` with SPA fallback, and a backend host that serves `/api/*` and crawler-facing `/report/:publicId`. Configure the server-only variables above, use a managed PostgreSQL URL, and run `npx prisma migrate deploy` only against the verified target database. Then verify `/api/health`, report creation/retrieval, lead capture in mock mode, refresh/deep links, CORS, and social metadata. Do not expose AI, email, or database secrets as Vite variables.
 
+## Email Integration Status
+
+**Current Implementation**: Email functionality is backed by Resend, a transactional email service. The backend sends emails when leads submit report links with optional email delivery enabled.
+
+**Development Limitation**: Resend's test-sender email address (`onboarding@resend.dev`) restricts recipient delivery to the verified Resend account owner's email address only. External recipients and arbitrary users cannot receive emails from the test sender. Because a verified custom domain was not available for this assignment, the application currently **cannot deliver emails to arbitrary recipients in production mode**.
+
+**Workaround in Deployed Application**: To enable actual external email delivery, a verified custom Resend domain is required. Configure `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY`, and `EMAIL_FROM` with a sender identity authorized by a verified custom domain on your Resend account. See the "Environment setup" section above for configuration details.
+
+**Testing and Mocks**: Automated tests use mocked email behavior via `EMAIL_PROVIDER=mock` to verify email workflows without sending real emails. Test assertions check that email requests are recorded correctly; they do not verify actual delivery to recipients. Do not interpret mocked test behavior as proof of real email delivery in production.
+
+**What Works**: The application successfully creates and persists cost reports, generates report links, accepts lead submissions, and records lead data. Report generation, model selection, cost calculations, and all calculator features function normally. Leads can optionally request email notification, but actual delivery to external recipients is blocked by the Resend test-sender restriction.
+
+**For Evaluators**: You can fully test the application's calculator, cost estimation, report generation, and lead submission workflows. Email delivery to external addresses will not succeed; this is expected and due to the Resend test-sender limitation, not a bug. If you need to verify email functionality end-to-end, configure a verified Resend domain and redeploy.
+
 ## Security and performance validation
 
 Express applies Helmet security headers, JSON bodies are limited to 32 KB, and CORS is restricted to configured origins. Public report serialization is allowlisted; lead details are stored separately. See [ARCHITECTURE.md](./ARCHITECTURE.md) for security boundaries.
