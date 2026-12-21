@@ -78,3 +78,19 @@ Verified 114 backend unit tests across eight test files. Verified the four migra
 **Stuck on:** The remaining PostgreSQL integration objectives were not all executed. No live Groq request was made because an authorized provider request was not available. The new migration remains unapplied to production. The $5 daily limit is an application-side reservation guard, not a guaranteed provider billing ceiling. Hardcoded Groq pricing requires maintenance, and stale `UNKNOWN` reservations need reconciliation.
 
 **Tomorrow:** Review and back up the intended production database, obtain authorization for Groq credentials, apply the additive migration through the normal deployment workflow, and perform an authorized live intake verification. Complete remaining PostgreSQL integration checks and deployment/Lighthouse verification separately.
+
+## Day 6 — 2026-12-20
+
+**Hours worked:** Not recorded.
+
+**Shipped today:** Completed the final security, testing, deployment, and documentation updates for Meterline. Applied a narrowly scoped dependency override to address reported npm security advisories and verified that `npm audit` reported zero vulnerabilities. Completed Prisma schema validation and reviewed the migration recovery process.
+
+Deployed the backend to Render and connected it to the hosted PostgreSQL database. Successfully verified the backend health endpoint and model catalogue API. Configured the Vercel frontend with the deployed backend API URL and updated the backend CORS configuration to allow the deployed frontend origin.
+
+Updated the README to document deployment instructions, environment variables, architecture, project trade-offs, and the current email integration limitation. Clarified that Resend's test sender is restricted to the verified account email and that mocked email behaviour is used in automated tests rather than representing successful external email delivery.
+
+**Learned:** Production deployment requires correct environment variables, database migration status, CORS configuration, and independent verification of backend and frontend endpoints. Security audit results and mocked email tests should be reported separately from live production behaviour.
+
+**Stuck on:** Resend's test sender cannot deliver emails to arbitrary external recipients without a verified custom domain. A paid custom domain was not available for this assignment, so external email delivery remains restricted. Lighthouse scores and real external email delivery were not claimed as verified.
+
+**Tomorrow:** Perform final end-to-end testing of the deployed application, verify the frontend-to-backend integration, run Lighthouse audits on the public URL, and review all submission requirements before sharing the project with Credex.
